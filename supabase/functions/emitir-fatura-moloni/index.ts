@@ -11,7 +11,19 @@ const DEFAULT_ALLOWED_ORIGINS = [
   "http://127.0.0.1:5500",
   "http://127.0.0.1:8000",
 ];
-const IVA_FATOR = 1.23;
+const IVA_PT_TAXA = 23;
+/**
+ * Regime OSS (Balcão Único, regime da União) ativo a partir desta data (dia de Lisboa).
+ * A partir dela, as vendas a particulares de outros países da UE levam o IVA do país de
+ * destino (imposto Moloni com essa Zona Fiscal). Pode ser antecipada para testes com a
+ * variável MOLONI_OSS_INICIO (AAAA-MM-DD).
+ */
+const OSS_INICIO_PADRAO = "2027-01-01";
+/** Países UE (exceto PT) onde se aplica o IVA do destino com OSS; XI = Irlanda do Norte (bens). */
+const PAISES_OSS = new Set([
+  "AT", "BE", "BG", "CY", "CZ", "DE", "DK", "EE", "ES", "FI", "FR", "GR", "HR", "HU",
+  "IE", "IT", "LT", "LU", "LV", "MT", "NL", "PL", "RO", "SE", "SI", "SK", "XI",
+]);
 const LOTE_DESCRICAO = "Lote diverso de figuras";
 const PORTES_DESCRICAO = "Portes de envio";
 const ORIGENS_FATURA_MOLONI_OPCIONAL = new Set(["olx", "site"]);
@@ -40,13 +52,28 @@ type EncomendaRow = {
   created_at: string | null;
 };
 
+type DocumentProductTax = {
+  taxId: number;
+  value: number;
+  ordering: number;
+  cumulative: boolean;
+};
+
 type DocumentProductLine = {
   productId: number;
   qty: number;
   ordering: number;
   price: number;
   name: string;
+  taxes?: DocumentProductTax[];
 };
+
+/** Imposto aplicado às linhas da fatura; null = imposto do artigo no Moloni (IVA PT 23%). */
+type ImpostoLinha = { taxId: number; value: number; nome: string } | null;
+
+function fatorIva(imposto: ImpostoLinha): number {
+  return 1 + (imposto ? imposto.value : IVA_PT_TAXA) / 100;
+}
 
 function allowedOrigins(): string[] {
   return (Deno.env.get("ALLOWED_ORIGINS") || DEFAULT_ALLOWED_ORIGINS.join(","))
@@ -183,14 +210,14 @@ function arredondarPrecisao(valor: number, casas: number): number {
   return Math.round(valor * fator) / fator;
 }
 
-function precoLiquido(valorBruto: number): number {
+function precoLiquido(valorBruto: number, fator: number): number {
   if (valorBruto <= 0) return 0;
-  return arredondarEuro(valorBruto / IVA_FATOR);
+  return arredondarEuro(valorBruto / fator);
 }
 
-/** Total com IVA como o Moloni apura no método "ao documento": round(líquido × 1.23, 2). */
-function totalComIvaDocumento(somaLiquida: number): number {
-  return arredondarEuro(somaLiquida * IVA_FATOR);
+/** Total com IVA como o Moloni apura no método "ao documento": round(líquido × fator, 2) (ex.: 1.23). */
+function totalComIvaDocumento(somaLiquida: number, fator: number): number {
+  return arredondarEuro(somaLiquida * fator);
 }
 
 /**
@@ -198,14 +225,18 @@ function totalComIvaDocumento(somaLiquida: number): number {
  * Com arredondamento ao documento, alguns totais (ex.: 41,90€) são impossíveis
  * com líquidos a 2 casas — nesses casos usamos mais precisão para o total bater.
  */
-function precosLiquidosParaTotalBruto(valoresBrutos: number[], totalBrutoAlvo: number): number[] {
+function precosLiquidosParaTotalBruto(
+  valoresBrutos: number[],
+  totalBrutoAlvo: number,
+  fator: number,
+): number[] {
   const brutos = valoresBrutos.map((valor) => arredondarEuro(Math.max(0, valor)));
   if (!brutos.length) return [];
 
-  let liquidos = brutos.map((valor) => precoLiquido(valor));
+  let liquidos = brutos.map((valor) => precoLiquido(valor, fator));
   const soma = (valores: number[]) => valores.reduce((acc, valor) => acc + valor, 0);
 
-  if (totalComIvaDocumento(soma(liquidos)) === totalBrutoAlvo) {
+  if (totalComIvaDocumento(soma(liquidos), fator) === totalBrutoAlvo) {
     return liquidos;
   }
 
@@ -219,13 +250,13 @@ function precosLiquidosParaTotalBruto(valoresBrutos: number[], totalBrutoAlvo: n
       indice === indiceAjuste ? arredondarEuro(valor + delta) : valor
     );
     if (tentativa[indiceAjuste] <= 0) continue;
-    if (totalComIvaDocumento(soma(tentativa)) === totalBrutoAlvo) {
+    if (totalComIvaDocumento(soma(tentativa), fator) === totalBrutoAlvo) {
       return tentativa;
     }
   }
 
-  // Fallback: repartir o líquido exacto (total/1.23) com 6 casas para o IVA ao documento fechar.
-  const liquidoExacto = totalBrutoAlvo / IVA_FATOR;
+  // Fallback: repartir o líquido exacto (total/fator) com 6 casas para o IVA ao documento fechar.
+  const liquidoExacto = totalBrutoAlvo / fator;
   const somaBrutos = soma(brutos);
   if (somaBrutos <= 0) return liquidos;
 
@@ -241,7 +272,7 @@ function precosLiquidosParaTotalBruto(valoresBrutos: number[], totalBrutoAlvo: n
     acumulado = arredondarPrecisao(acumulado + parcela, 6);
   }
 
-  if (totalComIvaDocumento(soma(precisos)) === totalBrutoAlvo) {
+  if (totalComIvaDocumento(soma(precisos), fator) === totalBrutoAlvo) {
     return precisos;
   }
 
@@ -548,6 +579,7 @@ function construirLinhasFatura(
   portesBruto: number,
   productIdLote: number,
   productIdPortes: number,
+  imposto: ImpostoLinha,
 ): DocumentProductLine[] {
   const valorProdutosBruto = arredondarEuro(Math.max(0, totalBruto - portesBruto));
   const valorPortesBruto = arredondarEuro(Math.max(0, portesBruto));
@@ -569,7 +601,7 @@ function construirLinhasFatura(
     throw new Error("A encomenda nao tem valor faturavel.");
   }
 
-  const precos = precosLiquidosParaTotalBruto(brutos, totalBrutoAlvo);
+  const precos = precosLiquidosParaTotalBruto(brutos, totalBrutoAlvo, fatorIva(imposto));
 
   return metadados.map((meta, indice) => ({
     productId: meta.productId,
@@ -577,7 +609,77 @@ function construirLinhasFatura(
     ordering: indice + 1,
     price: precos[indice],
     name: meta.name,
+    // Com OSS, o imposto do destino substitui o do artigo (IVA PT 23%) em todas as linhas, portes incluídos.
+    ...(imposto
+      ? { taxes: [{ taxId: imposto.taxId, value: imposto.value, ordering: 1, cumulative: false }] }
+      : {}),
   }));
+}
+
+function dataLisboa(data: Date): string {
+  // en-CA formata como AAAA-MM-DD.
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Lisbon",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(data);
+}
+
+function resolverInicioOss(): string {
+  const valor = String(Deno.env.get("MOLONI_OSS_INICIO") || "").trim();
+  return /^\d{4}-\d{2}-\d{2}$/.test(valor) ? valor : OSS_INICIO_PADRAO;
+}
+
+function aplicaIvaDestinoOss(iso: string, dataEmissao: Date): boolean {
+  return PAISES_OSS.has(String(iso || "").toUpperCase()) && dataLisboa(dataEmissao) >= resolverInicioOss();
+}
+
+/**
+ * Imposto de IVA do país de destino criado no Moloni (Configurações > Impostos, Zona Fiscal = país).
+ * Sem ele a fatura não é emitida, para nunca sair a 23% por engano depois do início do OSS.
+ */
+async function obterImpostoDestinoOss(companyId: number, iso: string): Promise<NonNullable<ImpostoLinha>> {
+  const query = `
+    query ImpostosMoloni($companyId: Int!) {
+      taxes(companyId: $companyId, options: { pagination: { page: 1, qty: 50 } }) {
+        data {
+          taxId
+          name
+          value
+          fiscalZone
+        }
+      }
+    }
+  `;
+  const payload = await moloniRequest<{
+    data?: {
+      taxes?: {
+        data?: Array<{ taxId?: number; name?: string; value?: number | string; fiscalZone?: string }>;
+      };
+    };
+  }>(query, { companyId });
+
+  const alvo = String(iso || "").toLowerCase();
+  const candidatos = (payload.data?.taxes?.data || [])
+    .filter((imposto) => normalizarTexto(imposto.fiscalZone) === alvo)
+    .filter((imposto) => numero(imposto.value) > 0 && Number(imposto.taxId) > 0)
+    // Se houver mais de uma taxa para o país, usar a normal (a mais alta).
+    .sort((a, b) => numero(b.value) - numero(a.value));
+
+  const escolhido = candidatos[0];
+  if (!escolhido) {
+    throw new Error(
+      `Falta no Moloni o imposto de IVA do pais ${iso.toUpperCase()} (OSS). ` +
+        `Cria-o em Configuracoes > Impostos com a Zona Fiscal ${iso.toUpperCase()} e volta a emitir a fatura.`,
+    );
+  }
+
+  return {
+    taxId: Number(escolhido.taxId),
+    value: numero(escolhido.value),
+    nome: String(escolhido.name || ""),
+  };
 }
 
 function parseDataPagamento(valor: string | null | undefined): Date {
@@ -600,10 +702,14 @@ async function criarFaturaReciboMoloni(
   const vencimento = adicionarDias(dataEmissao, 30);
   const totalBruto = numero(encomenda.total);
   const portesBruto = numero(encomenda.portes);
-  const linhas = construirLinhasFatura(totalBruto, portesBruto, productIdLote, productIdPortes);
   const referencia = String(encomenda.codigo_encomenda || encomenda.id).trim();
   const paisFatura = resolverPaisFaturaMoloni(encomenda);
-  // B2C UE < 10.000€/ano: IVA PT (23%) no produto; cliente + fiscalZone = país de envio.
+  // Antes do OSS: IVA PT (23%) do artigo; cliente + fiscalZone = país de envio.
+  // Com OSS (desde MOLONI_OSS_INICIO / 2027-01-01): particulares de outros países da UE levam o IVA do destino.
+  const imposto: ImpostoLinha = aplicaIvaDestinoOss(paisFatura.iso, dataEmissao)
+    ? await obterImpostoDestinoOss(companyId, paisFatura.iso)
+    : null;
+  const linhas = construirLinhasFatura(totalBruto, portesBruto, productIdLote, productIdPortes, imposto);
   const countryId = await obterCountryIdMoloni(paisFatura.iso);
   const customerId = await obterCustomerIdMoloniPorNumero(companyId, paisFatura.customerId);
   const fiscalZone = paisFatura.fiscalZone;
@@ -671,6 +777,7 @@ async function criarFaturaReciboMoloni(
     fiscal_zone: fiscalZone,
     customer_id: customerId,
     pais_iso: paisFatura.iso,
+    iva_taxa: imposto ? imposto.value : IVA_PT_TAXA,
   };
 }
 
