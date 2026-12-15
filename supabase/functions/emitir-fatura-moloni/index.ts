@@ -706,7 +706,11 @@ async function criarFaturaReciboMoloni(
   const paisFatura = resolverPaisFaturaMoloni(encomenda);
   // Antes do OSS: IVA PT (23%) do artigo; cliente + fiscalZone = país de envio.
   // Com OSS (desde MOLONI_OSS_INICIO / 2027-01-01): particulares de outros países da UE levam o IVA do destino.
-  const imposto: ImpostoLinha = aplicaIvaDestinoOss(paisFatura.iso, dataEmissao)
+  // O regime decide-se pela data em que o IVA é exigível: o pagamento, se for anterior à fatura
+  // (art. 8.º CIVA). Ex.: pago a 31/12/2026 e faturado em janeiro = IVA PT 23%.
+  const dataPagamento = encomenda.data_pagamento ? parseDataPagamento(encomenda.data_pagamento) : dataEmissao;
+  const dataExigibilidade = dataPagamento < dataEmissao ? dataPagamento : dataEmissao;
+  const imposto: ImpostoLinha = aplicaIvaDestinoOss(paisFatura.iso, dataExigibilidade)
     ? await obterImpostoDestinoOss(companyId, paisFatura.iso)
     : null;
   const linhas = construirLinhasFatura(totalBruto, portesBruto, productIdLote, productIdPortes, imposto);
