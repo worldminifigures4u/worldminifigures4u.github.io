@@ -4,7 +4,7 @@ import { PDFDocument, PDFName, PDFRawStream, PDFDict, StandardFonts, rgb, decode
 // Automação Vinted: recebe os emails da Vinted (enviados pelo script do Gmail) e aplica as regras
 // (função public.vinted_processar_email). Com "simular": true nada fica gravado nas encomendas.
 //  - "Vendeste um artigo na Vinted": 1 artigo -> cria a encomenda (Pago); lote -> espera pelo email da etiqueta.
-//  - "Etiqueta de envio ...": cria/liga a encomenda (títulos + ID do pedido) e anexa a etiqueta no formato compacto.
+//  - "Etiqueta de envio ..." (ou "... shipping label ..."): cria/liga a encomenda (títulos + ID do pedido) e anexa a etiqueta no formato compacto.
 //  - "Este pedido está concluído": só fica registado.
 // Número de membro do comprador: encomendas anteriores, ou a pesquisa pública de membros da Vinted (sem login).
 // País: página pública do perfil, só quando a ficha do cliente não o tem.
@@ -33,10 +33,16 @@ function numeroEuro(t: string | undefined | null) {
   return m ? Number(m[1].replace(",", ".")) : null;
 }
 
-function tipoPeloAssunto(assunto: string): "venda" | "etiqueta" | "concluido" | null {
-  if (/Vendeste um artigo/i.test(assunto)) return "venda";
-  if (/^\s*Etiqueta de envio/i.test(assunto)) return "etiqueta";
-  if (/pedido est[aá] conclu[ií]do/i.test(assunto)) return "concluido";
+// Tipo do email: pelo assunto (português ou inglês — a Vinted às vezes manda o assunto em inglês,
+// ex.: "Ares (DC) shipping label – use by 22/12/2026") e, se o assunto não disser, pelo texto do email.
+function tipoPeloAssunto(assunto: string, html = ""): "venda" | "etiqueta" | "concluido" | null {
+  if (/Vendeste um artigo|\byou(?:'ve| have)? sold\b/i.test(assunto)) return "venda";
+  if (/^\s*Etiqueta de envio|shipping label/i.test(assunto)) return "etiqueta";
+  if (/pedido est[aá] conclu[ií]do|order (?:is )?(?:complete|completed)\b/i.test(assunto)) return "concluido";
+  const texto = desescapar(String(html || "").replace(/<[^>]+>/g, " "));
+  if (/etiqueta de envio foi anexada/i.test(texto) && /Artigo:/i.test(texto)) return "etiqueta";
+  if (/\bcomprou\b/i.test(texto) && /Iremos transferir o pagamento/i.test(texto)) return "venda";
+  if (/a tua venda foi concretizada/i.test(texto)) return "concluido";
   return null;
 }
 
@@ -380,7 +386,7 @@ Deno.serve(async (req) => {
 
   for (const e of emails) {
     const message_id = String(e?.message_id || "");
-    const tipo = tipoPeloAssunto(String(e?.subject || ""));
+    const tipo = tipoPeloAssunto(String(e?.subject || ""), String(e?.html || ""));
     if (!message_id || !tipo) { resultados.push({ message_id, ok: true, acao: "ignorado" }); continue; }
     const html = String(e?.html || "");
     let p: any = { message_id, tipo, recebido_em: e?.date || null };
