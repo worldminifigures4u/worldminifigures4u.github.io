@@ -1981,7 +1981,7 @@ function criarTextoNotasAnuncioPlataforma() {
     const notas = obterNotasAnuncioParaFicheirosPlataforma();
     if (!notas) return '';
     // Cabeçalho em espanhol para enviar ao cliente: as figuras das notas são as que não há.
-    return '\ufeff' + ['Estas figuras no las tengo:', '', notas].join('\r\n');
+    return '\ufeff' + ['Estas figuras no las tengo de momento:', '', notas].join('\r\n');
 }
 
 async function adicionarListaAnalisadaPlataforma(linhas) {
