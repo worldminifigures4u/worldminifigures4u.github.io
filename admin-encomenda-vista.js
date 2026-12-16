@@ -1969,7 +1969,8 @@ window.AdminEncomendaVista = (function () {
     function criarTextoNotasExportacao(encomenda) {
         const notas = String(encomenda?.notas_internas || "").trim();
         if (!notas) return "";
-        return "\ufeff" + [obterNomeClienteExportacao(encomenda), "", notas].join("\r\n");
+        // Cabeçalho em espanhol para enviar ao cliente: as figuras das notas são as que não há.
+        return "\ufeff" + ["Estas figuras no las tengo:", "", notas].join("\r\n");
     }
 
     // OLX e WhatsApp: TXT para o cliente (produtos, opções de envio e dados), imagem sem total e sem ficheiro do preço.
