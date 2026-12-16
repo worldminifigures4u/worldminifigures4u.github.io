@@ -2091,8 +2091,17 @@ function abrirRevisaoListaProdutosPlataforma() {
         item.dataset.linhaLista = String(linha.indice);
         const original = document.createElement('div');
         original.className = 'plataforma-lista-original';
-        const quantidade = document.createElement('strong');
-        quantidade.textContent = `${linha.quantidade}x`;
+        // Quantidade editável (unidades a adicionar desta figura).
+        const quantidade = document.createElement('input');
+        quantidade.type = 'number';
+        quantidade.min = '1';
+        quantidade.max = '99';
+        quantidade.step = '1';
+        quantidade.inputMode = 'numeric';
+        quantidade.className = 'plataforma-lista-qtd';
+        quantidade.value = String(Math.max(1, Number(linha.quantidade) || 1));
+        quantidade.title = 'Unidades';
+        quantidade.setAttribute('aria-label', `Unidades de ${linha.original}`);
         const nome = document.createElement('span');
         nome.textContent = linha.original;
         const estado = document.createElement('small');
@@ -2198,6 +2207,19 @@ function abrirRevisaoListaProdutosPlataforma() {
                 atualizarAvisoStockLinha();
             }, 120);
         });
+        const aplicarQuantidadeLinha = () => {
+            const valor = Math.floor(Number(quantidade.value));
+            linha.quantidade = Number.isFinite(valor) && valor >= 1 ? Math.min(99, valor) : 1;
+            atualizarAvisoStockLinha();
+            const resumoAtual = document.querySelector('#plataforma-revisao-lista .plataforma-lista-resumo');
+            if (resumoAtual) resumoAtual.textContent = formatarPreviaListaPlataforma(resumirAnaliseListaPlataforma(linhas));
+        };
+        quantidade.addEventListener('input', aplicarQuantidadeLinha);
+        quantidade.addEventListener('change', () => {
+            aplicarQuantidadeLinha();
+            quantidade.value = String(linha.quantidade);
+        });
+        quantidade.addEventListener('focus', () => quantidade.select());
         seletorArea.append(miniatura, select, pesquisaManual);
         item.append(original, seletorArea);
         atualizarAvisoStockLinha();
