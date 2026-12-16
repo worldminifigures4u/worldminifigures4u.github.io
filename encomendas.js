@@ -1493,6 +1493,183 @@ async function carregarImagensProdutosEncomendas() {
     await AdminEncomendaVista.carregarImagensParaEncomendas(encomendasAdmin);
 }
 
+// ---------- Atualização automática (outro PC altera encomendas) ----------
+// A página ouve as alterações da tabela "encomendas" (Supabase Realtime). Cada encomenda alterada noutro
+// sítio é lida de novo e a linha dela na lista é atualizada, sem refresh. A encomenda aberta no modal não é
+// mexida (para não perder o que se está a editar): a linha dela fica com os dados novos ao fechar.
+// Se a ligação cair, ou ao voltar ao separador, faz uma sincronização silenciosa da lista.
+const ENCOMENDAS_SYNC_ATRASO_MS = 700;
+const ENCOMENDAS_SYNC_AO_VOLTAR_MS = 60 * 1000;
+let encomendasCanalTempoReal = null;
+let encomendasIdsPendentesSync = new Map();
+let encomendasTemporizadorSync = null;
+let encomendasSincronizacaoSilenciosa = null;
+let encomendasTempoRealLigadoAntes = false;
+let encomendasEscondidaDesde = 0;
+
+function idEncomendaAbertaNoModal() {
+    const modal = document.getElementById('admin-encomenda-modal');
+    return modal && !modal.hidden ? String(modal.dataset.encomendaId || '') : '';
+}
+
+function ajustarTotalConcluidasAposSync(antes, depois) {
+    if (!Number.isFinite(totalConcluidasServidor)) return;
+    const eraConcluida = String(antes?.estado || '') === 'Concluído';
+    const eConcluida = String(depois?.estado || '') === 'Concluído';
+    if (eraConcluida && !eConcluida) totalConcluidasServidor = Math.max(0, totalConcluidasServidor - 1);
+    if (!eraConcluida && eConcluida) totalConcluidasServidor += 1;
+}
+
+function atualizarListaAposSync(idsAlterados) {
+    const lista = document.getElementById('lista-encomendas-admin');
+    const filtradas = encomendasFiltradasAdmin();
+    const idsFiltrados = new Set(filtradas.map(item => String(item.id)));
+    let precisaRedesenhar = Boolean(obterTermoPesquisaFiguraAdmin()) || !lista;
+    if (!precisaRedesenhar) {
+        for (const id of idsAlterados) {
+            const card = lista.querySelector(`.admin-encomenda-card[data-encomenda-id="${CSS.escape(id)}"]`);
+            const deveAparecer = idsFiltrados.has(id);
+            if (!card && !deveAparecer) continue;
+            if (!card || !deveAparecer) { precisaRedesenhar = true; break; }
+            const encomenda = encomendasAdmin.find(item => String(item.id) === id);
+            if (encomenda) card.replaceWith(criarCardEncomenda(encomenda));
+        }
+    }
+    if (precisaRedesenhar) renderizarEncomendasAdmin();
+    else AdminEncomendaVista.carregarContagensAnexosLista(filtradas.filter(item => idsAlterados.includes(String(item.id)))).catch(() => {});
+    atualizarResumoEncomendas();
+}
+
+async function aplicarAlteracoesPendentesEncomendas() {
+    encomendasTemporizadorSync = null;
+    const pendentes = encomendasIdsPendentesSync;
+    encomendasIdsPendentesSync = new Map();
+    if (!pendentes.size) return;
+    const idsAlterados = [];
+    const novas = [];
+    const apagar = [...pendentes].filter(([, tipo]) => tipo === 'DELETE').map(([id]) => id);
+    const ler = [...pendentes].filter(([, tipo]) => tipo !== 'DELETE').map(([id]) => id);
+    for (const id of apagar) {
+        const antes = encomendasAdmin.find(item => String(item.id) === id);
+        if (!antes) continue;
+        ajustarTotalConcluidasAposSync(antes, null);
+        encomendasAdmin = encomendasAdmin.filter(item => String(item.id) !== id);
+        encomendasSelecionadasLote.delete(id);
+        idsAlterados.push(id);
+    }
+    if (ler.length) {
+        try {
+            const { data } = await consultarEncomendasAdmin(query => query.in('id', ler));
+            const lidas = new Map((data || []).map(item => [String(item.id), item]));
+            for (const id of ler) {
+                const atual = lidas.get(id);
+                const indice = encomendasAdmin.findIndex(item => String(item.id) === id);
+                const antes = indice >= 0 ? encomendasAdmin[indice] : null;
+                if (!atual) {
+                    // Sem acesso ou apagada entretanto.
+                    if (antes) {
+                        ajustarTotalConcluidasAposSync(antes, null);
+                        encomendasAdmin.splice(indice, 1);
+                        idsAlterados.push(id);
+                    }
+                    continue;
+                }
+                if (antes?.clientes_gestao?.nome_utilizador && !atual.clientes_gestao?.nome_utilizador) {
+                    atual.clientes_gestao = { ...(atual.clientes_gestao || {}), nome_utilizador: antes.clientes_gestao.nome_utilizador };
+                }
+                ajustarTotalConcluidasAposSync(antes, atual);
+                if (indice >= 0) encomendasAdmin[indice] = atual;
+                else { encomendasAdmin.push(atual); novas.push(atual); }
+                idsAlterados.push(id);
+            }
+        } catch (error) {
+            console.warn('Atualização automática: não foi possível ler as encomendas alteradas.', error);
+            return;
+        }
+    }
+    if (!idsAlterados.length) return;
+    encomendasAdmin.sort(ordenarEncomendasRecentes);
+    for (const nova of novas) {
+        if (precisaNomeUtilizadorFicha(nova)) await preencherNomeUtilizadorPorPerfil(nova);
+    }
+    const comFotos = encomendasAdmin.filter(item => idsAlterados.includes(String(item.id)));
+    await AdminEncomendaVista.carregarImagensParaEncomendas(comFotos).catch(() => {});
+    const aberta = idEncomendaAbertaNoModal();
+    atualizarListaAposSync(idsAlterados.filter(id => id !== aberta));
+}
+
+function agendarSincronizacaoEncomenda(id, tipo) {
+    if (!id) return;
+    const anterior = encomendasIdsPendentesSync.get(id);
+    encomendasIdsPendentesSync.set(id, tipo === 'DELETE' || anterior === 'DELETE' ? tipo : (anterior || tipo));
+    clearTimeout(encomendasTemporizadorSync);
+    encomendasTemporizadorSync = setTimeout(aplicarAlteracoesPendentesEncomendas, ENCOMENDAS_SYNC_ATRASO_MS);
+}
+
+// Relê as encomendas ativas e a 1.ª página das concluídas, sem mensagem de "A carregar".
+async function sincronizarEncomendasSilenciosamente() {
+    if (encomendasSincronizacaoSilenciosa) return encomendasSincronizacaoSilenciosa;
+    encomendasSincronizacaoSilenciosa = (async () => {
+        try {
+            const [{ data: ativas }, concluidas] = await Promise.all([
+                consultarEncomendasAdmin(query => query.neq('estado', 'Concluído')),
+                carregarPaginaConcluidasAdmin(0)
+            ]);
+            const recebidas = new Map([...(ativas || []), ...concluidas].map(item => [String(item.id), item]));
+            const ultimaConcluidaPagina = concluidas.length ? concluidas[concluidas.length - 1] : null;
+            const limitePagina = ultimaConcluidaPagina ? new Date(ultimaConcluidaPagina.created_at).getTime() : Infinity;
+            const aberta = idEncomendaAbertaNoModal();
+            const mantidas = encomendasAdmin.filter(item => {
+                const id = String(item.id);
+                if (recebidas.has(id)) return false;
+                // Concluídas mais antigas (carregadas ao fazer scroll) ficam; o resto desapareceu (apagada).
+                return String(item.estado || '') === 'Concluído' && new Date(item.created_at).getTime() < limitePagina;
+            });
+            const anteriores = new Map(encomendasAdmin.map(item => [String(item.id), item]));
+            for (const [id, item] of recebidas) {
+                const antes = anteriores.get(id);
+                if (antes?.clientes_gestao?.nome_utilizador && !item.clientes_gestao?.nome_utilizador) {
+                    item.clientes_gestao = { ...(item.clientes_gestao || {}), nome_utilizador: antes.clientes_gestao.nome_utilizador };
+                }
+            }
+            encomendasAdmin = [...recebidas.values(), ...mantidas].sort(ordenarEncomendasRecentes);
+            sincronizarEstadoPaginacaoConcluidas();
+            await AdminEncomendaVista.carregarImagensParaEncomendas(encomendasAdmin.filter(item => !anteriores.has(String(item.id)))).catch(() => {});
+            if (!aberta) renderizarEncomendasAdmin();
+            atualizarResumoEncomendas();
+        } catch (error) {
+            console.warn('Sincronização silenciosa das encomendas falhou.', error);
+        } finally {
+            encomendasSincronizacaoSilenciosa = null;
+        }
+    })();
+    return encomendasSincronizacaoSilenciosa;
+}
+
+function iniciarAtualizacaoAutomaticaEncomendas() {
+    if (encomendasCanalTempoReal || !encomendasClient?.channel) return;
+    encomendasCanalTempoReal = encomendasClient
+        .channel('encomendas-admin-' + Math.random().toString(36).slice(2, 8))
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'encomendas' }, payload => {
+            const id = String(payload?.new?.id ?? payload?.old?.id ?? '');
+            agendarSincronizacaoEncomenda(id, payload?.eventType);
+        })
+        .subscribe(estado => {
+            if (estado === 'SUBSCRIBED') {
+                // Ao religar (ex.: depois de o PC adormecer) pode ter havido alterações perdidas.
+                if (encomendasTempoRealLigadoAntes) sincronizarEncomendasSilenciosamente();
+                encomendasTempoRealLigadoAntes = true;
+            }
+        });
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) { encomendasEscondidaDesde = Date.now(); return; }
+        if (encomendasEscondidaDesde && Date.now() - encomendasEscondidaDesde > ENCOMENDAS_SYNC_AO_VOLTAR_MS) {
+            sincronizarEncomendasSilenciosamente();
+        }
+        encomendasEscondidaDesde = 0;
+    });
+}
+
 async function iniciarPainelEncomendas() {
     const bloqueio = document.getElementById('encomendas-bloqueio');
     try {
@@ -1508,6 +1685,7 @@ async function iniciarPainelEncomendas() {
         const filtroEstado = document.getElementById('filtro-estado-encomendas-admin');
         if (filtroEstado) filtroEstado.value = ENCOMENDAS_ESTADO_INICIAL;
         await carregarEncomendasAdmin();
+        iniciarAtualizacaoAutomaticaEncomendas();
         limparAnexosAntigosEncomendas();
         const codigoUrl = obterCodigoEncomendaUrlAdmin();
         if (codigoUrl) await abrirEncomendaAdminPorCodigo(codigoUrl);
