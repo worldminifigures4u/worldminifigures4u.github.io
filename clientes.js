@@ -261,6 +261,7 @@ function montarVistaConsultaCliente(dados, resumo = {}) {
         criarCampoCliente("Nome", obterNomePessoaCliente(cliente), "admin-cliente-campo-nome-pessoa"),
         criarCampoFichaMoradaCliente(cliente),
         criarCampoCliente("Telem\u00f3vel", cliente.telefone, "admin-cliente-campo-telefone"),
+        ...(cliente.telefone2 ? [criarCampoCliente("Telem\u00f3vel 2", cliente.telefone2, "admin-cliente-campo-telefone2")] : []),
         criarCampoCliente("E-mail", cliente.email, "admin-cliente-campo-email")
     );
     dadosSecao.appendChild(grelha);
@@ -790,6 +791,7 @@ function montarFormularioCliente(dados, opcoes = {}) {
             cliente.pais || ""
         ) || criarInputCliente("Pa\u00eds", "pais", cliente.pais),
         criarInputCliente("Telem\u00f3vel", "telefone", cliente.telefone),
+        criarInputCliente("Telem\u00f3vel 2", "telefone2", cliente.telefone2),
         criarInputCliente("E-mail", "email", cliente.email, "email")
     );
     if (secaoRestricoes) {
@@ -901,6 +903,13 @@ function montarFormularioCliente(dados, opcoes = {}) {
             p_cliente_id: clienteId,
             p_perfis: obterPerfisFormularioCliente(formulario)
         });
+        const telefone2 = await clientesClient.rpc("guardar_telefone2_cliente_admin", {
+            p_cliente_id: clienteId,
+            p_telefone2: String(campos.get("telefone2") || "")
+        });
+        if (telefone2.error || telefone2.data?.sucesso === false) {
+            console.error("Telemovel 2 nao gravado:", telefone2.error || telefone2.data);
+        }
         const notas = await clientesClient.rpc("guardar_notas_cliente_admin", {
             p_cliente_id: clienteId,
             p_notas: String(campos.get("notas") || "")

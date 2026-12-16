@@ -416,6 +416,7 @@ html:not(.admin-light-mode) .clientes-admin #btn-criar-cliente.wallapop-botao-de
 
 .clientes-ficha-consulta .admin-cliente-campo-morada-bloco,
 .clientes-ficha-consulta .admin-cliente-campo-telefone,
+.clientes-ficha-consulta .admin-cliente-campo-telefone2,
 .clientes-ficha-consulta .admin-cliente-campo-email{
     grid-column:1;
     grid-row:auto;
@@ -738,6 +739,7 @@ body.clientes-encomenda-modal-aberto{
             "cp cidade"
             "pais ."
             "telefone ."
+            "telefone2 ."
             "email ."
             "restricoes restricoes";
         gap:12px 22px;
@@ -812,6 +814,12 @@ body.clientes-encomenda-modal-aberto{
         max-width:240px;
     }
 
+    .clientes-formulario-dados .admin-cliente-campo-telefone2{
+        grid-area:telefone2;
+        width:240px;
+        max-width:240px;
+    }
+
     .clientes-formulario-dados .admin-cliente-campo-email{
         grid-area:email;
         width:240px;
@@ -849,6 +857,7 @@ body.clientes-encomenda-modal-aberto{
 .clientes-formulario .admin-cliente-campo-pais select,
 .clientes-formulario .admin-cliente-campo-email input,
 .clientes-formulario .admin-cliente-campo-telefone input,
+.clientes-formulario .admin-cliente-campo-telefone2 input,
 .clientes-formulario [class*="admin-cliente-campo-perfil_url_"] input{
     width:100%;
 }
@@ -869,7 +878,8 @@ body.clientes-encomenda-modal-aberto{
     .clientes-formulario .admin-cliente-campo-cidade,
     .clientes-formulario .admin-cliente-campo-pais,
     .clientes-formulario .admin-cliente-campo-email,
-    .clientes-formulario .admin-cliente-campo-telefone{
+    .clientes-formulario .admin-cliente-campo-telefone,
+    .clientes-formulario .admin-cliente-campo-telefone2{
         max-width:none;
         width:auto;
     }
@@ -977,6 +987,7 @@ body.clientes-encomenda-modal-aberto{
 
     body .clientes-ficha .clientes-ficha-consulta .admin-cliente-grelha > .admin-cliente-campo-nome-pessoa { order: 1; grid-column: 1 !important; }
     body .clientes-ficha .clientes-ficha-consulta .admin-cliente-grelha > .admin-cliente-campo-telefone { order: 2; grid-column: 2 !important; }
+    body .clientes-ficha .clientes-ficha-consulta .admin-cliente-grelha > .admin-cliente-campo-telefone2 { order: 2; grid-column: 2 !important; }
     body .clientes-ficha .clientes-ficha-consulta .admin-cliente-grelha > .admin-cliente-campo-morada-bloco { order: 3; grid-column: 1 / -1 !important; }
     body .clientes-ficha .clientes-ficha-consulta .admin-cliente-grelha > .admin-cliente-campo-email { order: 4; grid-column: 1 / -1 !important; }
 }

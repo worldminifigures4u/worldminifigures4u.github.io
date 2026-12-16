@@ -378,6 +378,7 @@
                 cliente.pais || ''
             ) || criarCampoEdicaoCliente('Pa\u00eds', 'pais', cliente.pais || (modoCriacao ? 'Portugal' : '')),
             criarCampoEdicaoCliente('Telem\u00f3vel', 'telefone', cliente.telefone || ''),
+            criarCampoEdicaoCliente('Telem\u00f3vel 2', 'telefone2', cliente.telefone2 || ''),
             criarCampoEdicaoCliente('E-mail', 'email', cliente.email || '', 'email')
         );
         if (!modoCriacao) {
@@ -448,6 +449,14 @@
                 });
                 if (resultadoNotas.error || resultadoNotas.data?.sucesso === false) {
                     definirStatusFichaCliente('Dados gravados, mas erro nas notas: ' + (resultadoNotas.error?.message || resultadoNotas.data?.erro || 'sem detalhe'), true);
+                    return;
+                }
+                const resultadoTelefone2 = await fichaClient.rpc('guardar_telefone2_cliente_admin', {
+                    p_cliente_id: cliente.id,
+                    p_telefone2: String(campos.get('telefone2') || '')
+                });
+                if (resultadoTelefone2.error || resultadoTelefone2.data?.sucesso === false) {
+                    definirStatusFichaCliente('Dados gravados, mas erro no telem\u00f3vel 2: ' + (resultadoTelefone2.error?.message || resultadoTelefone2.data?.erro || 'sem detalhe'), true);
                     return;
                 }
                 const resultadoRestricoes = await fichaClient.rpc('guardar_restricoes_cliente_admin', {
@@ -534,6 +543,13 @@
                 if (resultadoPerfis.error || resultadoPerfis.data?.sucesso === false) {
                     definirStatusFichaCliente('Cliente criado, mas erro nos links: ' + (resultadoPerfis.error?.message || resultadoPerfis.data?.erro || 'sem detalhe'), true);
                     return;
+                }
+                const telefone2Texto = String(campos.get('telefone2') || '').trim();
+                if (telefone2Texto) {
+                    await fichaClient.rpc('guardar_telefone2_cliente_admin', {
+                        p_cliente_id: clienteId,
+                        p_telefone2: telefone2Texto
+                    });
                 }
                 const notasTexto = String(campos.get('notas') || '').trim();
                 if (notasTexto) {
@@ -699,6 +715,7 @@
             criarCampoFichaCliente('Nome', obterNomePessoaCliente(cliente), 'admin-cliente-campo-ver-nome'),
             criarCampoFichaCliente('E-mail', cliente.email, 'admin-cliente-campo-ver-email'),
             criarCampoFichaCliente('Telem\u00f3vel', cliente.telefone, 'admin-cliente-campo-ver-telefone'),
+            ...(cliente.telefone2 ? [criarCampoFichaCliente('Telem\u00f3vel 2', cliente.telefone2, 'admin-cliente-campo-ver-telefone2')] : []),
             criarCampoFichaMorada(cliente)
         );
         dadosPessoais.appendChild(grelha);

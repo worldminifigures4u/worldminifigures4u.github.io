@@ -702,7 +702,7 @@ function garantirFichaClientePlataforma() {
                 return carregarScriptAdmin('paises-cliente.js?v=20261204-pais-real');
             })
             .then(function () {
-                return carregarScriptAdmin('admin-ficha-cliente.js?v=20261205-encomenda-na-ficha');
+                return carregarScriptAdmin('admin-ficha-cliente.js?v=20261216-telemovel2');
             })
             .then(function () {
                 window.AdminFichaCliente?.configurar({

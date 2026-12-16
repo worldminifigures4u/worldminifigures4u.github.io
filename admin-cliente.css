@@ -62,6 +62,7 @@
                 "morada morada"
                 "cp cidade"
                 "pais telefone"
+                ". telefone2"
                 "email email"
                 "restricoes restricoes";
             gap:8px 14px;
@@ -102,6 +103,12 @@
         }
         .admin-cliente-dialogo .clientes-formulario-dados .admin-cliente-campo-telefone{
             grid-area:telefone;
+            width:auto;
+            max-width:none;
+            min-width:0;
+        }
+        .admin-cliente-dialogo .clientes-formulario-dados .admin-cliente-campo-telefone2{
+            grid-area:telefone2;
             width:auto;
             max-width:none;
             min-width:0;
@@ -154,6 +161,7 @@
         .admin-cliente-dialogo .clientes-formulario .admin-cliente-campo-pais input,
         .admin-cliente-dialogo .clientes-formulario .admin-cliente-campo-email input,
         .admin-cliente-dialogo .clientes-formulario .admin-cliente-campo-telefone input,
+        .admin-cliente-dialogo .clientes-formulario .admin-cliente-campo-telefone2 input,
         .admin-cliente-dialogo .clientes-formulario [class*="admin-cliente-campo-perfil_url_"] input{
             width:100%;
         }
@@ -180,6 +188,7 @@
             .admin-cliente-dialogo .clientes-formulario-dados .admin-cliente-campo-cidade,
             .admin-cliente-dialogo .clientes-formulario-dados .admin-cliente-campo-pais,
             .admin-cliente-dialogo .clientes-formulario-dados .admin-cliente-campo-telefone,
+            .admin-cliente-dialogo .clientes-formulario-dados .admin-cliente-campo-telefone2,
             .admin-cliente-dialogo .clientes-formulario-dados .admin-cliente-campo-email,
             .admin-cliente-dialogo .clientes-formulario-dados .clientes-restricoes-formulario{
                 grid-area:auto;
@@ -542,6 +551,7 @@
 
         .admin-cliente-dialogo .clientes-ficha-consulta .admin-cliente-campo-morada-bloco,
         .admin-cliente-dialogo .clientes-ficha-consulta .admin-cliente-campo-telefone,
+        .admin-cliente-dialogo .clientes-ficha-consulta .admin-cliente-campo-telefone2,
         .admin-cliente-dialogo .clientes-ficha-consulta .admin-cliente-campo-email{
             grid-column:1;
             grid-row:auto;
