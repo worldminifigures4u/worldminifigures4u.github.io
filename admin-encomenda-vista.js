@@ -252,7 +252,7 @@ window.AdminEncomendaVista = (function () {
 
     function mostrarCampoSeguimento(encomenda) {
         const metodoId = normalizarTextoEnvio(encomenda?.metodo_envio).replace(/\s+/g, "_");
-        if (metodoId === "entrega_tomar") return false;
+        if (metodoId === "entrega_tomar" || metodoId === "aguarda_resposta") return false;
         const nome = normalizarTextoEnvio(encomenda?.metodo_envio_nome);
         if (nome.includes("entrega em mao") || nome.includes("entrega em mão")) return false;
         return true;

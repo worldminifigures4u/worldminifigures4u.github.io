@@ -947,6 +947,21 @@ function metodoEnvioEntregaMaoPlataforma(id) {
     return String(id || '').trim().toLowerCase().replace(/\s+/g, '_') === 'entrega_tomar';
 }
 
+// Opção provisória: o cliente ainda não escolheu a forma de envio (portes a 0 até se saber).
+const ENVIO_AGUARDA_RESPOSTA_PLATAFORMA = {
+    id: 'aguarda_resposta',
+    nome: 'Aguarda resposta',
+    valor: 0
+};
+
+function metodoEnvioAguardaRespostaPlataforma(id) {
+    return String(id || '').trim().toLowerCase().replace(/\s+/g, '_') === 'aguarda_resposta';
+}
+
+function metodoEnvioSemPortesPlataforma(id) {
+    return metodoEnvioEntregaMaoPlataforma(id) || metodoEnvioAguardaRespostaPlataforma(id);
+}
+
 function obterOpcaoEnvioPadraoPlataforma(plataforma) {
     if (plataforma === 'Wallapop') return { id: 'wallapop', nome: 'Wallapop', valor: 0 };
     if (plataforma === 'Vinted') return { id: 'vinted', nome: 'Vinted', valor: 0 };
@@ -997,7 +1012,8 @@ function obterOpcoesEnvioPlataforma(regiao, peso, plataforma = obterPlataformaAt
     return juntarOpcoesEnvioPlataforma(
         padrao ? [padrao] : [],
         opcoesTabela,
-        [{ ...ENTREGA_MAO_PLATAFORMA }]
+        [{ ...ENTREGA_MAO_PLATAFORMA }],
+        padrao ? [] : [{ ...ENVIO_AGUARDA_RESPOSTA_PLATAFORMA }]
     );
 }
 
@@ -1021,7 +1037,7 @@ function podeEditarPortesManuaisPlataforma() {
     const plataforma = obterPlataformaAtual();
     const metodo = document.getElementById('plataforma-metodo-envio')?.value || '';
     return (Boolean(encomendaPlataformaEmEdicao) || plataforma === 'Todocoleccion')
-        && !metodoEnvioEntregaMaoPlataforma(metodo);
+        && !metodoEnvioSemPortesPlataforma(metodo);
 }
 
 function podeUsarTotalManualPlataforma() {
@@ -1130,7 +1146,7 @@ function atualizarVisibilidadeSeguimentoPlataforma() {
     const blocoSeguimento = document.getElementById('plataforma-seguimento-bloco');
     if (!blocoSeguimento) return;
     const metodo = document.getElementById('plataforma-metodo-envio')?.value || '';
-    blocoSeguimento.hidden = metodoEnvioEntregaMaoPlataforma(metodo);
+    blocoSeguimento.hidden = metodoEnvioSemPortesPlataforma(metodo);
 }
 
 function atualizarOpcoesEnvioPlataforma() {
@@ -3387,7 +3403,9 @@ function criarTextoSitePlataforma() {
     const entregaMao = metodoEnvioEntregaMaoPlataforma(envio.id || '')
         || normalizarTextoPlataforma(nomeEnvio).includes('entrega em mao');
     linhas.push('', `Subtotal:\t${formatarEuroWallapop(subtotal)} \u20ac`);
-    if (entregaMao) {
+    if (metodoEnvioAguardaRespostaPlataforma(envio.id)) {
+        linhas.push('Portes de envio:\ta confirmar');
+    } else if (entregaMao) {
         linhas.push(`${nomeEnvio || 'Entrega em m\u00e3o em Tomar'}:\t${formatarEuroWallapop(portes)} \u20ac`);
     } else {
         linhas.push(`Portes de envio${nomeEnvio ? ` (${nomeEnvio})` : ''}:\t${formatarEuroWallapop(portes)} \u20ac`);
@@ -3454,6 +3472,7 @@ function criarLinhasOutrosEnviosOlxPlataforma(envio, baseFiguras = null, opcaoAt
     const metodoAtual = normalizarMetodoEnvioTxtPlataforma(envio?.id || envio?.metodo_envio);
     const nomeAtual = normalizarTextoPlataforma(envio?.nome);
     const alternativas = opcoes.filter(opcao => {
+        if (metodoEnvioAguardaRespostaPlataforma(opcao?.id)) return false;
         const id = normalizarMetodoEnvioTxtPlataforma(opcao?.id);
         const nome = normalizarTextoPlataforma(opcao?.nome || opcao?.nome_exibicao);
         if (metodoAtual && id === metodoAtual) return false;
@@ -3524,8 +3543,9 @@ function criarTextoClienteOlx() {
         linhas.push(formatarLinhaTxtProdutoPlataforma(item));
     });
     // Portes a 0 num envio que não é Entrega em mão = portes oferecidos: mostra só esse envio e o total a pagar.
+    const aguardaResposta = metodoEnvioAguardaRespostaPlataforma(envio.id);
     const portesOferecidos = Number(envio.portes || 0) === 0 && Boolean(envio.id || envio.nome)
-        && !metodoEnvioEntregaMaoPlataforma(envio.id)
+        && !metodoEnvioSemPortesPlataforma(envio.id)
         && !/entrega em m[aã]o/i.test(String(envio.nome || ''));
     if (portesOferecidos) {
         linhas.push(
@@ -3544,7 +3564,7 @@ function criarTextoClienteOlx() {
         `Figuras:\t${numeroFiguras}`,
         `Total das figuras:\t${formatarEuroWallapop(baseFiguras)} \u20ac`,
         '',
-        ...criarLinhasOutrosEnviosOlxPlataforma(envio, baseFiguras, { nome: envio.nome || 'Envio', portes: Number(envio.portes || 0) })
+        ...criarLinhasOutrosEnviosOlxPlataforma(envio, baseFiguras, aguardaResposta ? null : { nome: envio.nome || 'Envio', portes: Number(envio.portes || 0) })
     );
     }
     linhas.push('', ...criarLinhasDadosClienteOlx());
@@ -4360,7 +4380,7 @@ async function registarEncomendaWallapop() {
         const metodoEnvio = obterEnvioPlataforma().id;
         const campoSeguimentoGravar = document.getElementById('plataforma-codigo-seguimento');
         // O campo saiu desta pagina: o codigo de envio e gerido na ficha da encomenda (Encomendas).
-        if (campoSeguimentoGravar && encomendaId && !metodoEnvioEntregaMaoPlataforma(metodoEnvio)) {
+        if (campoSeguimentoGravar && encomendaId && !metodoEnvioSemPortesPlataforma(metodoEnvio)) {
             const codigoSeguimento = campoSeguimentoGravar.value.trim();
             const { error: erroSeguimento } = await wallapopClient
                 .from('encomendas')
