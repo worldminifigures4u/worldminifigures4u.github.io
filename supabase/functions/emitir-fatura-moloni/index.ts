@@ -434,6 +434,8 @@ type PaisFaturaMoloni = {
   chave: string;
   customerId: number;
   fiscalZone: string;
+  /** false = nem regiao_envio nem pais_cliente indicam um país (assumiu-se Portugal). */
+  paisConhecido: boolean;
 };
 
 function resolverIsoPaisTexto(valor: string): string | null {
@@ -462,11 +464,13 @@ function resolverPaisFaturaMoloni(encomenda: EncomendaRow): PaisFaturaMoloni {
 
   let isoFinal = "PT";
   let chave = "portugal";
+  let paisConhecido = false;
   for (const candidato of candidatos) {
     const iso = resolverIsoPaisTexto(candidato);
     if (!iso) continue;
     isoFinal = iso;
     chave = normalizarTexto(candidato).replace(/\s+/g, " ") || chave;
+    paisConhecido = true;
     break;
   }
 
@@ -484,6 +488,7 @@ function resolverPaisFaturaMoloni(encomenda: EncomendaRow): PaisFaturaMoloni {
     chave,
     customerId,
     fiscalZone,
+    paisConhecido,
   };
 }
 
@@ -710,6 +715,14 @@ async function criarFaturaReciboMoloni(
   // (art. 8.º CIVA). Ex.: pago a 31/12/2026 e faturado em janeiro = IVA PT 23%.
   const dataPagamento = encomenda.data_pagamento ? parseDataPagamento(encomenda.data_pagamento) : dataEmissao;
   const dataExigibilidade = dataPagamento < dataEmissao ? dataPagamento : dataEmissao;
+  // Com OSS, sem país não se sabe o IVA: não assumir Portugal (ex.: encomenda Wallapop só com
+  // "wallapop" na região). A fatura fica por emitir até se escolher o país e carregar em Recibo.
+  if (!paisFatura.paisConhecido && dataLisboa(dataExigibilidade) >= resolverInicioOss()) {
+    throw new Error(
+      `Falta o pais do comprador na encomenda ${referencia}. ` +
+        `Escolhe o pais de envio na encomenda e carrega em Recibo para emitir a fatura.`,
+    );
+  }
   const imposto: ImpostoLinha = aplicaIvaDestinoOss(paisFatura.iso, dataExigibilidade)
     ? await obterImpostoDestinoOss(companyId, paisFatura.iso)
     : null;
