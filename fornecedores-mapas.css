@@ -6926,25 +6926,39 @@ html:not(.admin-light-mode) .fornecedor-escolher-pedido-opcao .estado-encomenda.
 html:not(.admin-light-mode) .fornecedor-escolher-pedido-opcao .estado-encomenda.estado-fornecedor-recebida { background: rgba(40,167,69,.1); border-color: rgba(143,227,165,.28); color: #7fd899; }
 html:not(.admin-light-mode) .fornecedor-escolher-pedido-opcao .estado-encomenda.estado-fornecedor-cancelada { background: rgba(255,157,165,.08); border-color: rgba(255,157,165,.28); color: #ff9da5; }
 
-/* Detalhes da ficha do produto: Stock, Peso, Lego / preço compra / preço recomendado, preço venda, preço Todocoleccion */
-body #mapas-produto-modal .mapas-produto-secao-detalhes > .mapas-produto-detalhe-nova-linha {
-    grid-column-start: 1 !important;
+/* Ficha do produto: Foto | Identificação | Detalhes (1 coluna) | Preços (2×2) | Estado */
+.mapas-produto-ficha-topo {
+    grid-template-columns: 180px minmax(190px, 1fr) minmax(120px, 160px) minmax(200px, 0.9fr) minmax(118px, 132px);
 }
-
-/* Detalhes: o valor fica sempre em baixo, alinhado com os da mesma linha (mesmo com rótulos em duas linhas) */
-body #mapas-produto-modal .mapas-produto-secao-detalhes:has(> .mapas-produto-leitura) {
-    grid-auto-rows: auto;
+.mapas-produto-ficha-topo .mapas-produto-secao-precos {
+    margin: 0;
 }
-body #mapas-produto-modal .mapas-produto-secao-detalhes > .mapas-produto-leitura {
-    display: grid !important;
-    grid-row: span 2;
-    grid-template-rows: subgrid;
-    row-gap: 4px;
+body #mapas-produto-modal .mapas-produto-secao-detalhes {
+    grid-template-columns: minmax(0, 1fr);
     align-content: start;
 }
-body #mapas-produto-modal .mapas-produto-secao-detalhes > .mapas-produto-leitura > .mapas-produto-leitura-rotulo {
-    align-self: end;
+body #mapas-produto-modal .mapas-produto-secao-precos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
 }
-body #mapas-produto-modal .mapas-produto-secao-detalhes > .mapas-produto-leitura > .mapas-produto-leitura-valor {
-    align-self: start;
+/* Modo Editar: Detalhes | Preços | Estado */
+.mapas-produto-linha-detalhes-estado {
+    grid-template-columns: minmax(150px, 220px) minmax(0, 1fr) minmax(180px, 240px);
+}
+@media (max-width: 1250px) {
+    .mapas-produto-ficha-topo {
+        grid-template-columns: 180px minmax(0, 1fr) minmax(0, 1fr);
+    }
+}
+@media (max-width: 900px) {
+    .mapas-produto-ficha-topo,
+    .mapas-produto-linha-detalhes-estado {
+        grid-template-columns: 1fr;
+    }
+}
+@media (max-width: 700px) {
+    body #mapas-produto-modal .mapas-produto-secao-detalhes,
+    body #mapas-produto-modal .mapas-produto-secao-precos {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
 }
