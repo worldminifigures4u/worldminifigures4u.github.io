@@ -6932,9 +6932,19 @@ body #mapas-produto-modal .mapas-produto-secao-detalhes > .mapas-produto-detalhe
 }
 
 /* Detalhes: o valor fica sempre em baixo, alinhado com os da mesma linha (mesmo com rótulos em duas linhas) */
+body #mapas-produto-modal .mapas-produto-secao-detalhes:has(> .mapas-produto-leitura) {
+    grid-auto-rows: auto;
+}
 body #mapas-produto-modal .mapas-produto-secao-detalhes > .mapas-produto-leitura {
-    display: flex !important;
-    flex-direction: column;
-    justify-content: space-between;
-    align-self: stretch;
+    display: grid !important;
+    grid-row: span 2;
+    grid-template-rows: subgrid;
+    row-gap: 4px;
+    align-content: start;
+}
+body #mapas-produto-modal .mapas-produto-secao-detalhes > .mapas-produto-leitura > .mapas-produto-leitura-rotulo {
+    align-self: end;
+}
+body #mapas-produto-modal .mapas-produto-secao-detalhes > .mapas-produto-leitura > .mapas-produto-leitura-valor {
+    align-self: start;
 }
