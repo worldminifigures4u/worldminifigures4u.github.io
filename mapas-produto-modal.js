@@ -2515,11 +2515,10 @@ function preencherFichaProdutoMapa(produto) {
     criarCampoLeituraMapa(secaoPrecos, "venda", `${formatarEuroProdutoModal(produto.preco)} €`, {
         classeValor: !calcRecomendadoLeitura || precoVendaAtual <= 0 ? "" : (precoVendaAtual >= calcRecomendadoLeitura.recomendado - 0.0001 ? "atinge-recomendado" : "abaixo-recomendado")
     });
-    {
-        const manualTc = produto.preco_todocoleccion !== null && produto.preco_todocoleccion !== undefined && produto.preco_todocoleccion !== "";
-        const precoTc = manualTc ? Number(produto.preco_todocoleccion) : precoTodocoleccionRegraMapa(produto.preco);
-        const blocoTc = criarCampoLeituraMapa(secaoPrecos, "Todocoleccion", `${formatarEuroProdutoModal(precoTc)} €`);
-        blocoTc.title = manualTc ? "Preço definido à mão" : "Preço venda × 1,10, arredondado para cima aos 5 cêntimos, mínimo 1,95 €";
+    // Todocoleccion: a API usa a regra (venda × 1,10, mín. 1,95 €); só se mostra quando o preço foi posto à mão.
+    if (produto.preco_todocoleccion !== null && produto.preco_todocoleccion !== undefined && produto.preco_todocoleccion !== "") {
+        const blocoTc = criarCampoLeituraMapa(secaoPrecos, "Todocoleccion", `${formatarEuroProdutoModal(Number(produto.preco_todocoleccion))} €`);
+        blocoTc.title = "Preço definido à mão (não segue a regra venda × 1,10, mínimo 1,95 €)";
     }
     topo.appendChild(secaoPrecos);
 
