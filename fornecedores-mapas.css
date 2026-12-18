@@ -4636,14 +4636,6 @@ html.admin-light-mode #fornecedores-aplicacao .fornecedor-tabela-encomenda .mapa
         overflow-wrap: anywhere;
     }
 
-    /* Detalhes: Stock | Peso, preco compra | preco venda, Lego */
-    body #mapas-produto-modal .mapas-produto-secao-detalhes > .mapas-produto-leitura:nth-of-type(1) { order: 1; }
-    body #mapas-produto-modal .mapas-produto-secao-detalhes > .mapas-produto-leitura:nth-of-type(4) { order: 2; }
-    body #mapas-produto-modal .mapas-produto-secao-detalhes > .mapas-produto-leitura:nth-of-type(2) { order: 3; }
-    body #mapas-produto-modal .mapas-produto-secao-detalhes > .mapas-produto-leitura:nth-of-type(3) { order: 4; }
-    body #mapas-produto-modal .mapas-produto-secao-detalhes > .mapas-produto-leitura:nth-of-type(5) { order: 5; }
-    body #mapas-produto-modal .mapas-produto-secao-detalhes > .mapas-produto-leitura:nth-of-type(6) { order: 6; }
-    body #mapas-produto-modal .mapas-produto-secao-detalhes > .mapas-produto-leitura:nth-of-type(7) { order: 7; }
 }
 
 /* Telemovel: botoes do bloco Estado em duas colunas */
@@ -6933,3 +6925,8 @@ html:not(.admin-light-mode) .fornecedor-escolher-pedido-opcao .estado-encomenda.
 html:not(.admin-light-mode) .fornecedor-escolher-pedido-opcao .estado-encomenda.estado-fornecedor-recebida-parcialmente { background: rgba(255,193,7,.06); border-color: rgba(255,193,7,.22); color: #b8a56a; }
 html:not(.admin-light-mode) .fornecedor-escolher-pedido-opcao .estado-encomenda.estado-fornecedor-recebida { background: rgba(40,167,69,.1); border-color: rgba(143,227,165,.28); color: #7fd899; }
 html:not(.admin-light-mode) .fornecedor-escolher-pedido-opcao .estado-encomenda.estado-fornecedor-cancelada { background: rgba(255,157,165,.08); border-color: rgba(255,157,165,.28); color: #ff9da5; }
+
+/* Detalhes da ficha do produto: Stock, Peso, Lego / preço compra / preço recomendado, preço venda, preço Todocoleccion */
+body #mapas-produto-modal .mapas-produto-secao-detalhes > .mapas-produto-detalhe-nova-linha {
+    grid-column-start: 1 !important;
+}

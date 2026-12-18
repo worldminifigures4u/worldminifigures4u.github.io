@@ -2485,18 +2485,31 @@ function preencherFichaProdutoMapa(produto) {
     topo.appendChild(secaoIdentificacao);
 
     const secaoDetalhes = criarSecaoEdicaoMapa("Detalhes", "mapas-produto-secao-detalhes");
+    // 1.ª linha: Stock, Peso, Lego. 2.ª: preço compra (e Unid/emb.). 3.ª: preço recomendado, preço venda, preço Todocoleccion.
     criarCampoLeituraMapa(
         secaoDetalhes,
         "Stock",
         Number(produto.stock || 0),
         { classeValor: Number(produto.stock || 0) <= 0 ? "sem-stock" : "" }
     );
-    explicarPortesPrecoCompraMapa(
-        criarCampoLeituraMapa(secaoDetalhes, "preço compra", `${formatarEuroProdutoModal(produto.preco_compra)} €`),
-        produto
-    );
+    criarCampoLeituraMapa(secaoDetalhes, "Peso (g)", Number(produto.peso || PESO_PADRAO_PRODUTO_GRAMAS || 10));
+    criarCampoLeituraMapa(secaoDetalhes, "Lego", textoLegoProdutoModal(produto.lego) || "por verificar");
+    const blocoCompraLeitura = criarCampoLeituraMapa(secaoDetalhes, "preço compra", `${formatarEuroProdutoModal(produto.preco_compra)} €`);
+    blocoCompraLeitura.classList.add("mapas-produto-detalhe-nova-linha");
+    explicarPortesPrecoCompraMapa(blocoCompraLeitura, produto);
+    if (Number(produto.unidades_por_embalagem || 1) > 1) {
+        criarCampoLeituraMapa(secaoDetalhes, "Unid/emb.", Number(produto.unidades_por_embalagem));
+    }
     const calcRecomendadoLeitura = calcularPrecoRecomendadoProdutoModal(produto.preco_compra, { produto });
     const precoVendaAtual = Number(produto.preco || 0);
+    const blocoRecomendadoLeitura = criarCampoLeituraMapa(
+        secaoDetalhes,
+        "preço recomendado",
+        calcRecomendadoLeitura ? `${formatarEuroProdutoModal(calcRecomendadoLeitura.recomendado)} €` : "",
+        { classeValor: "preco-recomendado" }
+    );
+    blocoRecomendadoLeitura.title = textoAjudaPrecoRecomendadoProdutoModal(calcRecomendadoLeitura);
+    blocoRecomendadoLeitura.classList.add("mapas-produto-detalhe-nova-linha");
     criarCampoLeituraMapa(secaoDetalhes, "preço venda", `${formatarEuroProdutoModal(produto.preco)} €`, {
         classeValor: !calcRecomendadoLeitura || precoVendaAtual <= 0 ? "" : (precoVendaAtual >= calcRecomendadoLeitura.recomendado - 0.0001 ? "atinge-recomendado" : "abaixo-recomendado")
     });
@@ -2505,18 +2518,6 @@ function preencherFichaProdutoMapa(produto) {
         const precoTc = manualTc ? Number(produto.preco_todocoleccion) : precoTodocoleccionRegraMapa(produto.preco);
         const blocoTc = criarCampoLeituraMapa(secaoDetalhes, "preço Todocoleccion", `${formatarEuroProdutoModal(precoTc)} €${manualTc ? "" : " (regra)"}`);
         blocoTc.title = manualTc ? "Preço definido à mão" : "Preço venda × 1,10, arredondado para cima aos 5 cêntimos, mínimo 1,95 €";
-    }
-    criarCampoLeituraMapa(secaoDetalhes, "Peso (g)", Number(produto.peso || PESO_PADRAO_PRODUTO_GRAMAS || 10));
-    criarCampoLeituraMapa(secaoDetalhes, "Lego", textoLegoProdutoModal(produto.lego) || "por verificar");
-    const blocoRecomendadoLeitura = criarCampoLeituraMapa(
-        secaoDetalhes,
-        "preço recomendado",
-        calcRecomendadoLeitura ? `${formatarEuroProdutoModal(calcRecomendadoLeitura.recomendado)} €` : "",
-        { classeValor: "preco-recomendado" }
-    );
-    blocoRecomendadoLeitura.title = textoAjudaPrecoRecomendadoProdutoModal(calcRecomendadoLeitura);
-    if (Number(produto.unidades_por_embalagem || 1) > 1) {
-        criarCampoLeituraMapa(secaoDetalhes, "Unid/emb.", Number(produto.unidades_por_embalagem));
     }
     topo.appendChild(secaoDetalhes);
 
@@ -2763,8 +2764,18 @@ function preencherFormularioProdutoMapa(produto, modo = "editar") {
     linhaDetalhesEstado.className = "mapas-produto-linha-detalhes-estado";
 
     const secaoDetalhes = criarSecaoEdicaoMapa("Detalhes", "mapas-produto-secao-detalhes");
+    // Mesma ordem da ficha: Stock, Peso, Lego / preço compra, Unidades por embalagem / preço recomendado, preço venda, preço Todocoleccion.
     criarInputEdicaoMapa(secaoDetalhes, "mapas-editar-stock", "Stock", Number(produto.stock || 0), "number", { required: true, step: 1 });
-    criarInputEdicaoMapa(secaoDetalhes, "mapas-editar-preco-compra", "preço compra", Number(produto.preco_compra || 0).toFixed(2), "number", { min: 0, step: "0.01" });
+    criarInputEdicaoMapa(secaoDetalhes, "mapas-editar-peso", "Peso (g)", Number(produto.peso || PESO_PADRAO_PRODUTO_GRAMAS || 10), "number", { required: true, min: 1, step: 1 });
+    criarSelectEdicaoMapa(secaoDetalhes, "mapas-editar-lego", "Lego", textoLegoProdutoModal(produto.lego), [
+        { valor: "", texto: "por verificar" },
+        { valor: "sim", texto: "sim" },
+        { valor: "não", texto: "não" }
+    ]);
+    criarInputEdicaoMapa(secaoDetalhes, "mapas-editar-preco-compra", "preço compra", Number(produto.preco_compra || 0).toFixed(2), "number", { min: 0, step: "0.01" })
+        .closest("label")?.classList.add("mapas-produto-detalhe-nova-linha");
+    criarInputEdicaoMapa(secaoDetalhes, "mapas-editar-unidades-por-embalagem", "Unidades por embalagem", Number(produto.unidades_por_embalagem || 1), "number", { required: true, min: 1, step: 1 });
+    montarCampoPrecoRecomendadoEdicaoMapa(secaoDetalhes, produto).classList.add("mapas-produto-detalhe-nova-linha");
     criarInputEdicaoMapa(secaoDetalhes, "mapas-editar-preco", "preço venda", Number(produto.preco || 0).toFixed(2), "number", { required: true, min: 0, step: "0.01" });
     const valorTc = produto.preco_todocoleccion === null || produto.preco_todocoleccion === undefined || produto.preco_todocoleccion === ""
         ? "" : Number(produto.preco_todocoleccion).toFixed(2);
@@ -2776,14 +2787,6 @@ function preencherFormularioProdutoMapa(produto, modo = "editar") {
     };
     secaoDetalhes.addEventListener("input", (evento) => { if (evento.target?.id === "mapas-editar-preco") atualizarRegraTc(); });
     atualizarRegraTc();
-    criarInputEdicaoMapa(secaoDetalhes, "mapas-editar-peso", "Peso (g)", Number(produto.peso || PESO_PADRAO_PRODUTO_GRAMAS || 10), "number", { required: true, min: 1, step: 1 });
-    criarSelectEdicaoMapa(secaoDetalhes, "mapas-editar-lego", "Lego", textoLegoProdutoModal(produto.lego), [
-        { valor: "", texto: "por verificar" },
-        { valor: "sim", texto: "sim" },
-        { valor: "não", texto: "não" }
-    ]);
-    montarCampoPrecoRecomendadoEdicaoMapa(secaoDetalhes, produto);
-    criarInputEdicaoMapa(secaoDetalhes, "mapas-editar-unidades-por-embalagem", "Unidades por embalagem", Number(produto.unidades_por_embalagem || 1), "number", { required: true, min: 1, step: 1 });
     linhaDetalhesEstado.appendChild(secaoDetalhes);
 
     const secaoEstado = criarSecaoEdicaoMapa("Estado", "mapas-produto-secao-marcas");
