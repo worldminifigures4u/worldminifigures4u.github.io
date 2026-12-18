@@ -2516,7 +2516,7 @@ function preencherFichaProdutoMapa(produto) {
     {
         const manualTc = produto.preco_todocoleccion !== null && produto.preco_todocoleccion !== undefined && produto.preco_todocoleccion !== "";
         const precoTc = manualTc ? Number(produto.preco_todocoleccion) : precoTodocoleccionRegraMapa(produto.preco);
-        const blocoTc = criarCampoLeituraMapa(secaoDetalhes, "preço Todocoleccion", `${formatarEuroProdutoModal(precoTc)} €${manualTc ? "" : " (regra)"}`);
+        const blocoTc = criarCampoLeituraMapa(secaoDetalhes, "preço Todocoleccion", `${formatarEuroProdutoModal(precoTc)} €`);
         blocoTc.title = manualTc ? "Preço definido à mão" : "Preço venda × 1,10, arredondado para cima aos 5 cêntimos, mínimo 1,95 €";
     }
     topo.appendChild(secaoDetalhes);

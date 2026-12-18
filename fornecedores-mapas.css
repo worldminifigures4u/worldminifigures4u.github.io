@@ -6930,3 +6930,11 @@ html:not(.admin-light-mode) .fornecedor-escolher-pedido-opcao .estado-encomenda.
 body #mapas-produto-modal .mapas-produto-secao-detalhes > .mapas-produto-detalhe-nova-linha {
     grid-column-start: 1 !important;
 }
+
+/* Detalhes: o valor fica sempre em baixo, alinhado com os da mesma linha (mesmo com rótulos em duas linhas) */
+body #mapas-produto-modal .mapas-produto-secao-detalhes > .mapas-produto-leitura {
+    display: flex !important;
+    flex-direction: column;
+    justify-content: space-between;
+    align-self: stretch;
+}
