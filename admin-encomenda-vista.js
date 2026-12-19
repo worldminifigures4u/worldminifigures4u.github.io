@@ -1970,7 +1970,7 @@ window.AdminEncomendaVista = (function () {
         const notas = String(encomenda?.notas_internas || "").trim();
         if (!notas) return "";
         // Cabeçalho em espanhol para enviar ao cliente: as figuras das notas são as que não há.
-        return "\ufeff" + ["Estas figuras no las tengo de momento:", "", notas].join("\r\n");
+        return "\ufeff" + ["Lo siento, estas figuras no las tengo de momento:", "", notas].join("\r\n");
     }
 
     // OLX e WhatsApp: TXT para o cliente (produtos, opções de envio e dados), imagem sem total e sem ficheiro do preço.
