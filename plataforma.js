@@ -1164,12 +1164,19 @@ function atualizarOpcoesEnvioPlataforma() {
         select.appendChild(option);
     });
     let preferido = '';
-    if (plataforma === 'OLX' || plataforma === 'Todocoleccion' || plataforma === 'WhatsApp') {
+    if (plataforma === 'OLX') {
+        // OLX: o cliente ainda não escolheu a forma de envio quando a encomenda é criada.
+        preferido = opcoes.find(opcao => metodoEnvioAguardaRespostaPlataforma(opcao.id))?.id || '';
+    } else if (plataforma === 'Todocoleccion' || plataforma === 'WhatsApp') {
         preferido = opcoes.find(opcao => opcao.id === 'ctt_registado')?.id || '';
     } else {
         preferido = obterOpcaoEnvioPadraoPlataforma(plataforma)?.id || '';
     }
-    select.value = opcoes.some(opcao => opcao.id === anterior) ? anterior : (preferido || opcoes[0]?.id || '');
+    // Encomenda nova: ao mudar de plataforma volta à predefinição dessa plataforma.
+    const mudouPlataforma = !encomendaPlataformaEmEdicao && select.dataset.plataforma && select.dataset.plataforma !== plataforma;
+    select.dataset.plataforma = plataforma;
+    const manterAnterior = !mudouPlataforma && opcoes.some(opcao => opcao.id === anterior);
+    select.value = manterAnterior ? anterior : (preferido || opcoes[0]?.id || '');
     atualizarVisibilidadeSeguimentoPlataforma();
     atualizarVisibilidadePortesManualPlataforma();
     atualizarResumoPlataforma();
@@ -4157,6 +4164,10 @@ async function novaEncomendaPlataforma() {
     document.getElementById('plataforma-link-perfil').value = '';
     limparDadosClientePlataforma();
     selecionarPaisEnvioPlataforma('portugal');
+    // Nova encomenda: o envio volta à predefinição da plataforma (OLX: Aguarda resposta).
+    const selectMetodoNova = document.getElementById('plataforma-metodo-envio');
+    if (selectMetodoNova) selectMetodoNova.value = '';
+    atualizarOpcoesEnvioPlataforma();
     const campoSeguimento = document.getElementById('plataforma-codigo-seguimento');
     if (campoSeguimento) campoSeguimento.value = '';
     ['plataforma-portes-manual', 'plataforma-total-manual', 'plataforma-lista-produtos', 'plataforma-notas-anuncio'].forEach(id => {
