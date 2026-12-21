@@ -3485,8 +3485,20 @@ function garantirBotaoSoNaEncomendaFornecedor(referencia) {
 
 /* ===== Sugerir quantidades (vendas dos ultimos 3 meses x meses a cobrir - previsto) ===== */
 const CHAVE_SUGERIR_MESES_FORNECEDOR = "fp-fornecedor-sugerir-meses";
-// Cada figura sugerida leva pelo menos esta quantidade.
+// Cada figura sugerida leva pelo menos esta quantidade (por defeito; escolhe-se no modal e fica guardado).
 const MINIMO_SUGERIR_FORNECEDOR = 3;
+const CHAVE_SUGERIR_MINIMO_FORNECEDOR = "fp-fornecedor-sugerir-minimo";
+
+function lerMinimoGuardadoSugerirFornecedor() {
+    let valor = MINIMO_SUGERIR_FORNECEDOR;
+    try { valor = Number(localStorage.getItem(CHAVE_SUGERIR_MINIMO_FORNECEDOR) || MINIMO_SUGERIR_FORNECEDOR); } catch (erro) { valor = MINIMO_SUGERIR_FORNECEDOR; }
+    return Math.min(50, Math.max(1, Math.floor(valor) || MINIMO_SUGERIR_FORNECEDOR));
+}
+
+function textoAjudaSugerirFornecedor(minimo) {
+    const regraUm = minimo > 1 ? " (se faltar só 1 e o Prev. já cobrir 2 meses, não sugere)" : "";
+    return `Por figura: vendas dos últimos 3 meses ÷ 3 × meses a cobrir − Prev. (stock + a caminho), no mínimo ${minimo} ${minimo === 1 ? "unidade" : "unidades"}${regraUm}, arredondado à embalagem. Só entram as figuras da lista com os filtros atuais.`;
+}
 
 function obterResultadosFiltradosSugestaoFornecedor() {
     const { termo, fornecedor, filtrosMarcacao, filtroTop, filtroArquivado, filtroTema } = obterControlosResultadosFornecedor();
@@ -3506,7 +3518,7 @@ function obterResultadosFiltradosSugestaoFornecedor() {
         ));
 }
 
-function calcularSugestoesFornecedor(meses, substituir) {
+function calcularSugestoesFornecedor(meses, substituir, minimo = MINIMO_SUGERIR_FORNECEDOR) {
     const grupos = new Set();
     const sugestoes = [];
     obterResultadosFiltradosSugestaoFornecedor().forEach(({ produto, vendas_3m }) => {
@@ -3522,8 +3534,8 @@ function calcularSugestoesFornecedor(meses, substituir) {
         let necessario = Math.ceil((vendas / 3) * meses - previsto);
         if (necessario <= 0) return;
         // Falta só 1 (o mínimo daria 2 a mais): se o previsto já cobre 2 meses de vendas, não sugere.
-        if (necessario === 1 && previsto >= Math.ceil((vendas / 3) * 2)) return;
-        necessario = Math.max(necessario, MINIMO_SUGERIR_FORNECEDOR);
+        if (necessario === 1 && minimo > 1 && previsto >= Math.ceil((vendas / 3) * 2)) return;
+        necessario = Math.max(necessario, minimo);
         const embalagem = Math.max(1, Math.floor(Number(produto.unidades_por_embalagem) || 1));
         if (embalagem > 1) necessario = Math.ceil(necessario / embalagem) * embalagem;
         sugestoes.push({ produto, vendas, necessario, embalagem, atual });
@@ -3531,8 +3543,8 @@ function calcularSugestoesFornecedor(meses, substituir) {
     return sugestoes;
 }
 
-function aplicarSugestoesFornecedor(meses, substituir) {
-    let sugestoes = calcularSugestoesFornecedor(meses, substituir);
+function aplicarSugestoesFornecedor(meses, substituir, minimo = MINIMO_SUGERIR_FORNECEDOR) {
+    let sugestoes = calcularSugestoesFornecedor(meses, substituir, minimo);
     const alvo = lerAlvoUnidadesFornecedor();
     // Unidades que ficam como estao (escritas a mao e nao substituidas).
     const idsSugeridos = new Set(sugestoes.map(item => String(item.produto.id)));
@@ -3550,7 +3562,7 @@ function aplicarSugestoesFornecedor(meses, substituir) {
             let quantidade = Math.min(item.necessario, restante);
             if (item.embalagem > 1) quantidade = Math.floor(quantidade / item.embalagem) * item.embalagem;
             // Nunca abaixo do mínimo: sem unidades suficientes para o alvo, a figura fica de fora.
-            if (quantidade <= 0 || quantidade < MINIMO_SUGERIR_FORNECEDOR) return;
+            if (quantidade <= 0 || quantidade < minimo) return;
             escolhidas.push({ ...item, necessario: quantidade });
             restante -= quantidade;
         });
@@ -3628,11 +3640,15 @@ function abrirModalSugerirFornecedor() {
                             <option value="6">6 meses</option>
                         </select>
                     </label>
+                    <label for="fornecedor-sugerir-minimo">
+                        Mínimo por figura
+                        <input type="number" id="fornecedor-sugerir-minimo" min="1" max="50" step="1" inputmode="numeric" data-sem-limpar-campo="1">
+                    </label>
                     <label class="fornecedor-sugerir-substituir">
                         <input type="checkbox" id="fornecedor-sugerir-substituir">
                         Substituir quantidades já escritas
                     </label>
-                    <p class="fornecedor-sugerir-ajuda">Por figura: vendas dos últimos 3 meses ÷ 3 × meses a cobrir − Prev. (stock + a caminho), no mínimo 3 unidades (se faltar só 1 e o Prev. já cobrir 2 meses, não sugere), arredondado à embalagem. Só entram as figuras da lista com os filtros atuais.</p>
+                    <p class="fornecedor-sugerir-ajuda" id="fornecedor-sugerir-ajuda"></p>
                 </div>
             </div>`;
         document.body.appendChild(modal);
@@ -3640,15 +3656,29 @@ function abrirModalSugerirFornecedor() {
         modal.querySelector("#fornecedor-sugerir-aplicar").addEventListener("click", () => {
             const meses = Math.max(1, Number(modal.querySelector("#fornecedor-sugerir-meses").value) || 3);
             const substituir = modal.querySelector("#fornecedor-sugerir-substituir").checked;
-            try { localStorage.setItem(CHAVE_SUGERIR_MESES_FORNECEDOR, String(meses)); } catch (erro) { /* sem armazenamento */ }
+            const minimo = Math.min(50, Math.max(1, Math.floor(Number(modal.querySelector("#fornecedor-sugerir-minimo").value)) || MINIMO_SUGERIR_FORNECEDOR));
+            try {
+                localStorage.setItem(CHAVE_SUGERIR_MESES_FORNECEDOR, String(meses));
+                localStorage.setItem(CHAVE_SUGERIR_MINIMO_FORNECEDOR, String(minimo));
+            } catch (erro) { /* sem armazenamento */ }
             fecharModalSugerirFornecedor();
-            aplicarSugestoesFornecedor(meses, substituir);
+            aplicarSugestoesFornecedor(meses, substituir, minimo);
+        });
+        modal.querySelector("#fornecedor-sugerir-minimo").addEventListener("input", (evento) => {
+            const valor = Math.min(50, Math.max(1, Math.floor(Number(evento.target.value)) || MINIMO_SUGERIR_FORNECEDOR));
+            modal.querySelector("#fornecedor-sugerir-ajuda").textContent = textoAjudaSugerirFornecedor(valor);
+        });
+        modal.querySelector("#fornecedor-sugerir-minimo").addEventListener("keydown", (evento) => {
+            if (evento.key === "Enter") { evento.preventDefault(); modal.querySelector("#fornecedor-sugerir-aplicar").click(); }
         });
     }
     let mesesGuardados = "3";
     try { mesesGuardados = localStorage.getItem(CHAVE_SUGERIR_MESES_FORNECEDOR) || "3"; } catch (erro) { mesesGuardados = "3"; }
     const select = modal.querySelector("#fornecedor-sugerir-meses");
     select.value = ["1", "2", "3", "6"].includes(mesesGuardados) ? mesesGuardados : "3";
+    const minimoGuardado = lerMinimoGuardadoSugerirFornecedor();
+    modal.querySelector("#fornecedor-sugerir-minimo").value = String(minimoGuardado);
+    modal.querySelector("#fornecedor-sugerir-ajuda").textContent = textoAjudaSugerirFornecedor(minimoGuardado);
     modal.querySelector("#fornecedor-sugerir-substituir").checked = false;
     modal.hidden = false;
     document.addEventListener("keydown", teclaModalSugerirFornecedor);
