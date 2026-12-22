@@ -132,6 +132,7 @@ function obterPlataformaEncomenda(encomenda) {
     if (normalizada === 'olx') return 'OLX';
     if (normalizada === 'todocoleccion') return 'Todocoleccion';
     if (normalizada === 'whatsapp') return 'WhatsApp';
+    if (normalizada === 'e-mail' || normalizada === 'email') return 'E-mail';
     return origem;
 }
 

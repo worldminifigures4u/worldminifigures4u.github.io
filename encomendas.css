@@ -2740,3 +2740,11 @@ html.admin-light-mode body .admin-encomenda-aguarda-resposta-botao.ativo{
 }
 .admin-encomenda-envio-wallapop-link:hover{ color:#5ee0cf; }
 html.admin-light-mode .admin-encomenda-envio-wallapop-link{ color:#0b8a7a; }
+
+/* Origem E-mail */
+.admin-encomenda-linha .admin-encomenda-origem.plataforma-e-mail,
+.admin-encomenda-modal-titulo-origem.plataforma-e-mail{
+    border-color:#1a73e8;
+    color:#fff;
+    background:#1a73e8;
+}

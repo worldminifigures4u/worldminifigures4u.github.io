@@ -1217,7 +1217,7 @@ function atualizarAcoesLoteEncomendas() {
 }
 
 // "Selecionar todas" (Enviadas): marca as encomendas à vista, exceto as do OLX e do WhatsApp.
-const ORIGENS_FORA_SELECIONAR_TODAS = new Set(['olx', 'whatsapp']);
+const ORIGENS_FORA_SELECIONAR_TODAS = new Set(['olx', 'whatsapp', 'e-mail']);
 
 function encomendaEntraSelecionarTodas(encomenda) {
     const origem = String(encomenda?.origem || 'site').trim().toLowerCase();

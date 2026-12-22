@@ -23,7 +23,7 @@
                 return carregarScript('paises-cliente.js?v=20261204-pais-real');
             })
             .then(function () {
-                return carregarScript('encomendas.js?v=20261218-tc-so-manual');
+                return carregarScript('encomendas.js?v=20261222-origem-email');
             });
 
         return promessaEncomendasJs;

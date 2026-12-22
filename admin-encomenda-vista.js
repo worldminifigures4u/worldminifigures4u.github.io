@@ -1975,15 +1975,15 @@ window.AdminEncomendaVista = (function () {
 
     // OLX e WhatsApp: TXT para o cliente (produtos, opções de envio e dados), imagem sem total e sem ficheiro do preço.
     function origemFicheiroClienteOlx(encomenda) {
-        return ["olx", "whatsapp"].includes(origemEncomenda(encomenda));
+        return ["olx", "whatsapp", "e-mail"].includes(origemEncomenda(encomenda));
     }
 
     function origemExportaImagem(encomenda) {
-        return ["wallapop", "vinted", "whatsapp", "olx"].includes(origemEncomenda(encomenda));
+        return ["wallapop", "vinted", "whatsapp", "olx", "e-mail"].includes(origemEncomenda(encomenda));
     }
 
     function origemUsaTextoAnuncio(encomenda) {
-        return ["wallapop", "vinted", "whatsapp"].includes(origemEncomenda(encomenda));
+        return ["wallapop", "vinted", "whatsapp", "e-mail"].includes(origemEncomenda(encomenda));
     }
 
     function dividirItensExportacao(itens, tamanho = EXPORTACAO_ITENS_POR_FOLHA) {
@@ -3489,7 +3489,7 @@ window.AdminEncomendaVista = (function () {
             gravarAlteracoesPendentes();
         });
         const origem = normalizar(encomenda.origem);
-        const plataformaExterna = ["wallapop", "vinted", "olx", "todocoleccion", "whatsapp"].includes(origem);
+        const plataformaExterna = ["wallapop", "vinted", "olx", "todocoleccion", "whatsapp", "e-mail"].includes(origem);
         const podeEditar = (plataformaExterna || origemEncomenda(encomenda) === "site")
             && !estadoRepostoNormalizado(encomenda.estado)
             && encomenda.codigo_encomenda;

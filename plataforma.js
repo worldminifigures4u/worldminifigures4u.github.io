@@ -101,7 +101,7 @@ function plataformaGeraImagensFicheiro(plataforma) {
 
 // OLX e WhatsApp: TXT para enviar ao cliente (produtos, opções de envio e dados) e sem ficheiro do preço. A imagem só vai sem total no OLX.
 function plataformaFicheiroClienteOlx(plataforma) {
-    return plataforma === 'OLX' || plataforma === 'WhatsApp';
+    return plataforma === 'OLX' || plataforma === 'WhatsApp' || plataforma === 'E-mail';
 }
 
 function atualizarBarraPerfilPlataforma(opcoes = {}) {
@@ -134,9 +134,10 @@ function atualizarBarraPerfilPlataforma(opcoes = {}) {
         return;
     }
 
+    const descricaoPerfil = perfil.email ? `E-mail: ${perfil.email}` : `${perfil.plataforma}: ${perfil.utilizador}`;
     aviso.textContent = fichaCarregada
-        ? `\u2713 Ficha carregada \u00b7 ${perfil.plataforma}: ${perfil.utilizador}`
-        : `${perfil.plataforma}: ${perfil.utilizador}`;
+        ? `\u2713 Ficha carregada \u00b7 ${descricaoPerfil}`
+        : descricaoPerfil;
 }
 
 function atualizarPerfilExternoPlataforma() {
@@ -154,8 +155,15 @@ function atualizarPerfilExternoPlataforma() {
 
     if (!perfilExternoDetetado) return;
     fichaClientePlataformaAtual = null;
-    // E-mail: a origem da encomenda fica a que está escolhida.
-    if (perfilExternoDetetado.email) return;
+    // E-mail: a origem da encomenda passa a "E-mail" (numa encomenda nova).
+    if (perfilExternoDetetado.email) {
+        const seletorOrigem = document.getElementById('plataforma-tipo');
+        if (seletorOrigem && !seletorOrigem.disabled && !encomendaPlataformaEmEdicao && seletorOrigem.value !== 'E-mail') {
+            seletorOrigem.value = 'E-mail';
+            atualizarModoPlataforma();
+        }
+        return;
+    }
 
     const seletor = document.getElementById('plataforma-tipo');
     if (!seletor.disabled && !encomendaPlataformaEmEdicao) {
@@ -454,7 +462,7 @@ function obterPaisEnvioSelecionadoPlataforma() {
 function obterDadosClientePlataforma() {
     const plataforma = obterPlataformaAtual();
     const paisSeletor = obterPaisEnvioSelecionadoPlataforma();
-    if (plataforma !== 'OLX' && plataforma !== 'Todocoleccion' && plataforma !== 'WhatsApp') {
+    if (plataforma !== 'OLX' && plataforma !== 'Todocoleccion' && plataforma !== 'WhatsApp' && plataforma !== 'E-mail') {
         return { telefone: '', morada: '', cp: '', cidade: '', pais: paisSeletor };
     }
     const cliente = fichaClientePlataformaAtual?.cliente || {};
@@ -1195,7 +1203,7 @@ function atualizarOpcoesEnvioPlataforma() {
     if (plataforma === 'OLX') {
         // OLX: o cliente ainda não escolheu a forma de envio quando a encomenda é criada.
         preferido = opcoes.find(opcao => metodoEnvioAguardaRespostaPlataforma(opcao.id))?.id || '';
-    } else if (plataforma === 'Todocoleccion' || plataforma === 'WhatsApp') {
+    } else if (plataforma === 'Todocoleccion' || plataforma === 'WhatsApp' || plataforma === 'E-mail') {
         preferido = opcoes.find(opcao => opcao.id === 'ctt_registado')?.id || '';
     } else {
         preferido = obterOpcaoEnvioPadraoPlataforma(plataforma)?.id || '';
@@ -4090,6 +4098,8 @@ async function carregarEncomendaPlataformaPorCodigo(codigo) {
     document.getElementById('plataforma-telefone-cliente').value = encomenda.telefone_cliente || encomenda.referencia_externa || '';
     document.getElementById('plataforma-link-perfil').value = encomenda.origem === 'WhatsApp'
         ? (encomenda.telefone_cliente || encomenda.referencia_externa || '')
+        : encomenda.origem === 'E-mail'
+        ? (encomenda.referencia_externa || encomenda.email_cliente || '')
         : (encomenda.perfil_externo_url || '');
     atualizarPerfilExternoPlataforma();
     document.getElementById('plataforma-morada-cliente').value = encomenda.morada_cliente || '';
@@ -4370,6 +4380,8 @@ async function registarEncomendaWallapop() {
             // usado para marcar enviada e enviar mensagens ao comprador).
             p_referencia_externa: plataforma === 'WhatsApp'
                 ? (dadosCliente.telefone || null)
+                : plataforma === 'E-mail' && perfil?.email
+                ? perfil.email
                 : (encomendaPlataformaEmEdicao?.referencia_externa || null),
             p_regiao_envio: envio.regiao || null,
             p_metodo_envio: envio.id || null,
