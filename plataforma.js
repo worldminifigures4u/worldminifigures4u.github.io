@@ -1200,10 +1200,10 @@ function atualizarOpcoesEnvioPlataforma() {
         select.appendChild(option);
     });
     let preferido = '';
-    if (plataforma === 'OLX') {
-        // OLX: o cliente ainda não escolheu a forma de envio quando a encomenda é criada.
+    if (plataforma === 'OLX' || plataforma === 'E-mail') {
+        // OLX e E-mail: o cliente ainda não escolheu a forma de envio quando a encomenda é criada.
         preferido = opcoes.find(opcao => metodoEnvioAguardaRespostaPlataforma(opcao.id))?.id || '';
-    } else if (plataforma === 'Todocoleccion' || plataforma === 'WhatsApp' || plataforma === 'E-mail') {
+    } else if (plataforma === 'Todocoleccion' || plataforma === 'WhatsApp') {
         preferido = opcoes.find(opcao => opcao.id === 'ctt_registado')?.id || '';
     } else {
         preferido = obterOpcaoEnvioPadraoPlataforma(plataforma)?.id || '';
