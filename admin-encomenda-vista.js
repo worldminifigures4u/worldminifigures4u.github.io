@@ -2164,7 +2164,7 @@ window.AdminEncomendaVista = (function () {
         for (let indice = 0; indice < paginas.length; indice += 1) {
             const canvas = await gerarCanvasFolhaExportacao(paginas[indice], indice + 1, totalPaginas, totalFiguras, totalLote);
             ficheiros.push({
-                nome: paginas.length === 1 ? "foto anuncio.png" : `foto anuncio ${indice + 1}.png`,
+                nome: paginas.length === 1 ? "foto anuncio.png" : `foto anuncio ${String(indice + 1).padStart(2, "0")}.png`,
                 conteudo: await canvasParaBlobExportacao(canvas)
             });
         }

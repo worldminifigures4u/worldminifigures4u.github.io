@@ -3663,7 +3663,7 @@ async function criarFicheirosImagemPlataforma(itensFicheiros) {
             totalPrecoLote
         );
         const imagem = await canvasParaBlobWallapop(canvas);
-        const nomeImagem = paginasItens.length === 1 ? 'foto anuncio.png' : `foto anuncio ${indice + 1}.png`;
+        const nomeImagem = paginasItens.length === 1 ? 'foto anuncio.png' : `foto anuncio ${String(indice + 1).padStart(2, "0")}.png`;
         ficheiros.push({ nome: nomeImagem, conteudo: imagem });
     }
 
