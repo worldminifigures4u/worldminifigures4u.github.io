@@ -36,6 +36,11 @@ function analisarLinkPerfilPlataforma(valor) {
     const texto = String(valor || '').trim();
     if (!texto) return null;
 
+    // E-mail: serve para encontrar a ficha do cliente (não diz qual é a plataforma).
+    if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(texto)) {
+        return { plataforma: '', email: texto.toLowerCase(), utilizador: '', url: '' };
+    }
+
     const telefoneWhatsapp = analisarTelefoneWhatsappPlataforma(texto);
     if (telefoneWhatsapp) {
         return {
@@ -67,7 +72,7 @@ function analisarLinkPerfilPlataforma(valor) {
         { plataforma: 'Todocoleccion', valido: dominioValido('todocoleccion.net'), expressao: /\/usuario\/([^/?#]+)$/i }
     ];
     const regra = regras.find(item => item.valido && item.expressao.test(caminho));
-    if (!regra) return { erro: 'Link n\u00e3o reconhecido. Use um perfil Wallapop, Vinted, OLX, Todocoleccion ou um número WhatsApp.' };
+    if (!regra) return { erro: 'Link n\u00e3o reconhecido. Use um perfil Wallapop, Vinted, OLX, Todocoleccion, um número WhatsApp ou o e-mail do cliente.' };
     const correspondencia = caminho.match(regra.expressao);
     return {
         plataforma: regra.plataforma,
@@ -149,6 +154,8 @@ function atualizarPerfilExternoPlataforma() {
 
     if (!perfilExternoDetetado) return;
     fichaClientePlataformaAtual = null;
+    // E-mail: a origem da encomenda fica a que está escolhida.
+    if (perfilExternoDetetado.email) return;
 
     const seletor = document.getElementById('plataforma-tipo');
     if (!seletor.disabled && !encomendaPlataformaEmEdicao) {
@@ -389,7 +396,7 @@ async function obterPaisDoPerfilPlataforma(link) {
 async function aplicarPaisDoPerfilPlataforma() {
     if (encomendaPlataformaEmEdicao) return '';
     const link = document.getElementById('plataforma-link-perfil')?.value.trim() || '';
-    if (!link || perfilExternoDetetado?.plataforma === 'WhatsApp') return '';
+    if (!link || perfilExternoDetetado?.plataforma === 'WhatsApp' || perfilExternoDetetado?.email) return '';
     const pais = await obterPaisDoPerfilPlataforma(link);
     const linkAtual = document.getElementById('plataforma-link-perfil')?.value.trim() || '';
     if (linkAtual !== link || encomendaPlataformaEmEdicao) return '';
@@ -852,6 +859,27 @@ async function carregarFichaClientePorPerfilPlataforma(opcoes = {}) {
         renderizarFichaClientePlataforma(null);
         limparDadosClientePlataforma();
         return null;
+    }
+    if (perfilExternoDetetado.email) {
+        // E-mail: procura a ficha do cliente com este e-mail.
+        const email = perfilExternoDetetado.email;
+        const resposta = await wallapopClient.rpc('obter_ficha_cliente_por_email_admin', { p_email: email });
+        if (!resposta.error && resposta.data?.sucesso) {
+            preencherClientePlataformaComFicha(resposta.data);
+            const outros = Number(resposta.data.clientes_com_email || 1) - 1;
+            if (outros > 0) {
+                atualizarBarraPerfilPlataforma({
+                    erro: true,
+                    texto: `Atenção: há ${outros + 1} fichas com este e-mail. Foi carregada a mais recente.`
+                });
+            }
+            return resposta.data;
+        }
+        if (resposta.error) console.error('Erro ao procurar ficha pelo e-mail.', resposta.error);
+        fichaClientePlataformaAtual = null;
+        renderizarFichaClientePlataforma(null);
+        atualizarBarraPerfilPlataforma({ erro: true, texto: `E-mail ${email}: sem ficha de cliente com este e-mail.` });
+        return { sucesso: false, email: true };
     }
     if (perfilExternoDetetado.plataforma === 'WhatsApp') {
         // Número de WhatsApp: procura a ficha do cliente com este telemóvel (+351, espaços, etc. são ignorados).
@@ -4214,7 +4242,7 @@ async function registarEncomendaWallapop() {
     }
 
     if (!linkPerfil && !eraEdicao) {
-        definirStatusWallapop('Cole primeiro o link do perfil ou o número WhatsApp do cliente.', true);
+        definirStatusWallapop('Cole primeiro o link do perfil, o número WhatsApp ou o e-mail do cliente.', true);
         campoPerfil.focus();
         return;
     }
@@ -4229,7 +4257,16 @@ async function registarEncomendaWallapop() {
     }
 
     if (perfil) {
-        if (perfil.plataforma === 'WhatsApp') {
+        if (perfil.email) {
+            if (!fichaClientePlataformaAtual) {
+                await carregarFichaClientePorPerfilPlataforma({ abrirCriacao: false }).catch(() => null);
+            }
+            if (!fichaClientePlataformaAtual) {
+                definirStatusWallapop('N\u00e3o h\u00e1 ficha de cliente com este e-mail. Crie a ficha em Clientes (com o e-mail) ou use o link do perfil.', true);
+                campoPerfil.focus();
+                return;
+            }
+        } else if (perfil.plataforma === 'WhatsApp') {
             if (!fichaClientePlataformaAtual) {
                 await carregarFichaClientePorPerfilPlataforma({ abrirCriacao: false }).catch(() => null);
             }
@@ -4403,7 +4440,21 @@ async function registarEncomendaWallapop() {
             }
         }
 
-        if (linkPerfil && plataforma !== 'WhatsApp') {
+        if (perfil?.email && fichaClientePlataformaAtual?.cliente?.id) {
+            // Cliente escolhido pelo e-mail: associa a encomenda à ficha (qualquer plataforma).
+            const associacao = await wallapopClient.rpc('associar_cliente_encomenda_admin', {
+                p_encomenda_id: String(data.encomenda?.id || encomendaPlataformaEmEdicao?.id),
+                p_cliente_id: fichaClientePlataformaAtual.cliente.id
+            });
+            if (associacao.error || associacao.data?.sucesso === false) {
+                avisoPerfil = ' A encomenda foi gravada, mas não ficou associada à ficha do cliente.';
+                console.error('Erro ao associar cliente pelo e-mail:', associacao.error || associacao.data);
+            } else {
+                renderizarFichaClientePlataforma(associacao.data);
+                const numeroCliente = Number(associacao.data?.resumo?.encomendas || associacao.data?.numero_encomenda_cliente || 0);
+                if (numeroCliente > 1) avisoPerfil = ` ${formatarOrdinalEncomendaPlataforma(numeroCliente)} deste cliente.`;
+            }
+        } else if (linkPerfil && plataforma !== 'WhatsApp') {
             const associacao = await wallapopClient.rpc('associar_perfil_encomenda_admin', {
                 p_encomenda_id: String(data.encomenda?.id || encomendaPlataformaEmEdicao?.id),
                 p_url_perfil: linkPerfil
