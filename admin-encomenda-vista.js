@@ -1768,15 +1768,72 @@ window.AdminEncomendaVista = (function () {
         return id.includes("inpost") || nome.includes("inpost");
     }
 
-    function criarNotaInPostExportacao() {
-        return "Nota: com a InPost, a encomenda não é entregue em casa, mas sim num ponto de recolha à sua escolha. Se preferir este envio, indique-me o seu e-mail: vai receber uma mensagem da InPost onde pode escolher o ponto mais conveniente e completar os dados de envio.";
+    // TXT para o cliente (OLX, WhatsApp, E-mail): em espanhol quando o envio é para Espanha.
+    const TEXTOS_TXT_CLIENTE_EXPORTACAO = {
+        pt: {
+            produtos: "Produtos:", figuras: "Figuras:", totalFiguras: "Total das figuras:",
+            acresce: "Ao valor das figuras acresce o custo da forma de entrega que escolher:",
+            custo: "Custo", semCusto: "sem custo", pergunta: "Qual destas formas de entrega prefere?",
+            outros: "Pode ainda optar por outros tipos de envio disponíveis de acordo com as opções configuradas no site.",
+            envio: "Envio", oferecidos: "portes oferecidos", totalPagar: "Total a pagar:",
+            nome: "Nome:", morada: "Morada:", telefone: "Telefone:", email: "E-mail:",
+            notaInPost: "Nota: com a InPost, a encomenda não é entregue em casa, mas sim num ponto de recolha à sua escolha. Se preferir este envio, indique-me o seu e-mail: vai receber uma mensagem da InPost onde pode escolher o ponto mais conveniente e completar os dados de envio.",
+            notaInPostComEmail: "Nota: com a InPost, a encomenda não é entregue em casa, mas sim num ponto de recolha à sua escolha. Se escolher este envio, vai receber no seu e-mail uma mensagem da InPost onde pode escolher o ponto mais conveniente e completar os dados de envio."
+        },
+        es: {
+            produtos: "Productos:", figuras: "Figuras:", totalFiguras: "Total de las figuras:",
+            acresce: "Al valor de las figuras se suma el coste de la forma de envío que elija:",
+            custo: "Coste", semCusto: "sin coste", pergunta: "¿Cuál de estas formas de envío prefiere?",
+            outros: "También puede elegir otras formas de envío disponibles según las opciones de la tienda.",
+            envio: "Envío", oferecidos: "envío gratuito", totalPagar: "Total a pagar:",
+            nome: "Nombre:", morada: "Dirección:", telefone: "Teléfono:", email: "Correo electrónico:",
+            notaInPost: "Nota: con InPost, el pedido no se entrega en casa, sino en un punto de recogida o taquilla a su elección. Si prefiere este envío, indíqueme su correo electrónico: recibirá un mensaje de InPost donde podrá elegir el punto más conveniente y completar los datos de envío.",
+            notaInPostComEmail: "Nota: con InPost, el pedido no se entrega en casa, sino en un punto de recogida o taquilla a su elección. Si elige este envío, recibirá en su correo electrónico un mensaje de InPost donde podrá elegir el punto más conveniente y completar los datos de envío."
+        }
+    };
+
+    function linguaTxtClienteExportacao(encomenda) {
+        const regiao = normalizarTextoEnvio(encomenda?.regiao_envio || "");
+        const pais = normalizarTextoEnvio(encomenda?.pais_cliente || "");
+        return regiao === "espanha" || (!regiao && (pais === "espanha" || pais === "espana")) ? "es" : "pt";
+    }
+
+    function textoTxtClienteExportacao(chave, encomenda) {
+        const lingua = linguaTxtClienteExportacao(encomenda);
+        return TEXTOS_TXT_CLIENTE_EXPORTACAO[lingua][chave] ?? TEXTOS_TXT_CLIENTE_EXPORTACAO.pt[chave];
+    }
+
+    function traduzirNomeEnvioExportacao(nome, lingua) {
+        if (lingua !== "es") return nome;
+        return String(nome || "")
+            .replace(/com seguimento e seguro/gi, "con seguimiento y seguro")
+            .replace(/com seguimento/gi, "con seguimiento")
+            .replace(/com seguro/gi, "con seguro")
+            .replace(/\bRegistado\b/gi, "Certificado")
+            .replace(/^CTT\b/i, "Correos de Portugal (CTT)");
+    }
+
+    function emailClienteExportacao(encomenda) {
+        if (origemEncomenda(encomenda) !== "e-mail") return "";
+        const ref = String(encomenda?.referencia_externa || "").trim();
+        return String(encomenda?.email_cliente || (/@/.test(ref) ? ref : "") || "").trim();
+    }
+
+    function envioAguardaRespostaExportacao(encomenda) {
+        return normalizarTextoEnvio(encomenda?.metodo_envio).replace(/\s+/g, "_") === "aguarda_resposta";
+    }
+
+    function criarNotaInPostExportacao(encomenda) {
+        // Na origem E-mail já temos o e-mail do cliente: não é preciso pedi-lo.
+        return textoTxtClienteExportacao(emailClienteExportacao(encomenda) ? "notaInPostComEmail" : "notaInPost", encomenda);
     }
 
     // Uma opção de envio no TXT do OLX: nome numa linha, portes e total bem separados na seguinte.
-    function linhasOpcaoEnvioTxtExportacao(nome, portes, total) {
+    function linhasOpcaoEnvioTxtExportacao(nome, portes, total, encomenda) {
+        const t = chave => textoTxtClienteExportacao(chave, encomenda);
         return [
             `- ${nome}`,
-            `    Custo: ${Number(portes || 0) > 0 ? `${formatarEuroExportacao(portes)} €` : 'sem custo'}   |   Total: ${formatarEuroExportacao(total)} €`,
+            `    ${t("custo")}: ${Number(portes || 0) > 0 ? `${formatarEuroExportacao(portes)} €` : t("semCusto")}   |   Total: ${formatarEuroExportacao(total)} €`,
             ""
         ];
     }
@@ -1785,8 +1842,13 @@ window.AdminEncomendaVista = (function () {
         const opcoes = obterOpcoesEnvioExportacao(encomenda, itens);
         const metodoAtual = normalizarChaveEnvioExportacao(encomenda?.metodo_envio);
         const nomeAtual = normalizarTextoEnvio(encomenda?.metodo_envio_nome);
+        const lingua = linguaTxtClienteExportacao(encomenda);
+        const t = chave => textoTxtClienteExportacao(chave, encomenda);
         const alternativas = opcoes.filter(opcao => {
             const id = normalizarChaveEnvioExportacao(opcao?.id);
+            if (id === "aguarda_resposta") return false;
+            // Entrega em mão (Tomar) só para envios para Portugal.
+            if (lingua === "es" && normalizarTextoEnvio(opcao?.nome || opcao?.nome_exibicao).includes("entrega em mao")) return false;
             const nome = normalizarTextoEnvio(opcao?.nome || opcao?.nome_exibicao);
             if (metodoAtual && id === metodoAtual) return false;
             if (nomeAtual && nome === nomeAtual) return false;
@@ -1799,8 +1861,8 @@ window.AdminEncomendaVista = (function () {
 
         if (!alternativas.length && !opcaoAtual) {
             return [
-                "Pode ainda optar por outros tipos de envio disponíveis de acordo com as opções configuradas no site.",
-                ...(incluirNotaInPost ? ["", criarNotaInPostExportacao()] : [])
+                t("outros"),
+                ...(incluirNotaInPost ? ["", criarNotaInPostExportacao(encomenda)] : [])
             ];
         }
 
@@ -1812,8 +1874,9 @@ window.AdminEncomendaVista = (function () {
         }));
         if (opcaoAtual && baseFiguras !== null) listaOpcoes.push({ nome: opcaoAtual.nome, portes: Number(opcaoAtual.portes || 0) });
         // A Entrega em mão não está na tabela de portes: entra sempre na lista (como no exportador das Plataformas).
+        const regiaoEnvio = normalizarTextoEnvio(encomenda?.regiao_envio || "portugal");
         const temEntregaMao = listaOpcoes.some(opcao => String(opcao.nome || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().includes("entrega em mao"));
-        if (!temEntregaMao) listaOpcoes.push({ nome: "Entrega em mão em Tomar", portes: 0 });
+        if (!temEntregaMao && regiaoEnvio === "portugal") listaOpcoes.push({ nome: "Entrega em mão em Tomar", portes: 0 });
         // Ordem: Entrega em mão, InPost e depois CTT (dentro de cada grupo, do mais barato para o mais caro).
         const grupoEnvioTxt = nome => {
             const n = String(nome || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -1827,23 +1890,24 @@ window.AdminEncomendaVista = (function () {
         listaOpcoes.forEach(({ nome: nomeOriginal, portes }) => {
             let nome = nomeOriginal;
             if (/inpost/i.test(nome) && !/seguro/i.test(nome)) nome = /com seguimento/i.test(nome) ? `${nome} e seguro` : `${nome} com seguro`;
+            nome = traduzirNomeEnvioExportacao(nome, lingua);
             if (baseFiguras === null) {
                 linhasOpcoes.push(`- ${nome}: ${formatarEuroExportacao(portes)} €`);
                 return;
             }
             // Total com estes portes (o valor das figuras, com um eventual total manual, mantém-se).
             const totalOpcao = Math.round((baseFiguras + portes) * 100) / 100;
-            linhasOpcoes.push(...linhasOpcaoEnvioTxtExportacao(nome, portes, totalOpcao));
+            linhasOpcoes.push(...linhasOpcaoEnvioTxtExportacao(nome, portes, totalOpcao, encomenda));
         });
         while (linhasOpcoes.length && linhasOpcoes[linhasOpcoes.length - 1] === "") linhasOpcoes.pop();
         return [
-            "Ao valor das figuras acresce o custo da forma de entrega que escolher:",
+            t("acresce"),
             "",
             ...linhasOpcoes,
-            ...(incluirNotaInPost ? ["", criarNotaInPostExportacao()] : []),
+            ...(incluirNotaInPost ? ["", criarNotaInPostExportacao(encomenda)] : []),
             // No fim, pergunta ao cliente qual das opções quer.
             "",
-            "Qual destas formas de entrega prefere?"
+            t("pergunta")
         ];
     }
 
@@ -1919,10 +1983,15 @@ window.AdminEncomendaVista = (function () {
             dados.cidade_cliente,
             dados.pais_cliente
         ].filter(Boolean).join(", ");
+        const t = chave => textoTxtClienteExportacao(chave, encomenda);
+        const email = emailClienteExportacao(encomenda);
+        const telefone = /@/.test(String(dados.telefone_cliente || "")) ? "" : String(dados.telefone_cliente || "");
+        const moradaFinal = linguaTxtClienteExportacao(encomenda) === "es" ? morada.replace(/\bEspanha\b/g, "España") : morada;
         return [
-            `Nome:\t${dados.nome_cliente || obterNomeClienteExportacao(encomenda)}`,
-            `Morada:\t${morada}`,
-            `Telefone:\t${dados.telefone_cliente || ""}`
+            `${t("nome")}\t${dados.nome_cliente || obterNomeClienteExportacao(encomenda)}`,
+            `${t("morada")}\t${moradaFinal}`,
+            ...(email && !telefone ? [] : [`${t("telefone")}\t${telefone}`]),
+            ...(email ? [`${t("email")}\t${email}`] : [])
         ];
     }
 
@@ -1933,33 +2002,36 @@ window.AdminEncomendaVista = (function () {
         const envio = encomenda?.metodo_envio_nome || encomenda?.metodo_envio || "Envio";
         const numeroFiguras = itens.reduce((soma, item) => soma + obterQuantidadeExportacao(item), 0);
         const baseFiguras = Math.round((total - portes) * 100) / 100;
+        const t = chave => textoTxtClienteExportacao(chave, encomenda);
+        const lingua = linguaTxtClienteExportacao(encomenda);
+        const aguardaResposta = envioAguardaRespostaExportacao(encomenda);
         // OLX: o texto vai para o cliente, por isso não leva a linha "Nome - Lote personalizado – CÓDIGO".
-        const linhas = ["Produtos:"];
+        const linhas = [t("produtos")];
         itens.forEach(item => {
             const totalLinha = obterQuantidadeExportacao(item) * obterPrecoExportacao(item);
             linhas.push(`${obterQuantidadeExportacao(item)}x ${item.nome} ${formatarEuroExportacao(totalLinha)} €`);
         });
         // Portes a 0 num envio que não é Entrega em mão = portes oferecidos: mostra só esse envio e o total a pagar.
         const temEnvio = Boolean(String(encomenda?.metodo_envio || encomenda?.metodo_envio_nome || "").trim());
-        if (portes === 0 && temEnvio && !envioEntregaMaoExportacao(encomenda)) {
+        if (portes === 0 && temEnvio && !aguardaResposta && !envioEntregaMaoExportacao(encomenda)) {
             const inpost = envioInPostExportacao({ id: encomenda?.metodo_envio, nome: encomenda?.metodo_envio_nome });
             linhas.push(
                 "",
-                `Figuras:\t${numeroFiguras}`,
-                `Total das figuras:\t${formatarEuroExportacao(baseFiguras)} €`,
+                `${t("figuras")}\t${numeroFiguras}`,
+                `${t("totalFiguras")}\t${formatarEuroExportacao(baseFiguras)} €`,
                 "",
-                `Envio: ${String(envio || "Envio").trim()} – portes oferecidos`,
-                `Total a pagar:\t${formatarEuroExportacao(total)} €`,
-                ...(inpost ? ["", criarNotaInPostExportacao()] : [])
+                `${t("envio")}: ${traduzirNomeEnvioExportacao(String(envio || "Envio").trim(), lingua)} – ${t("oferecidos")}`,
+                `${t("totalPagar")}\t${formatarEuroExportacao(total)} €`,
+                ...(inpost ? ["", criarNotaInPostExportacao(encomenda)] : [])
             );
         } else {
         // Um só valor das figuras; os portes vêm na lista de envios (o escolhido em primeiro), cada um com o total.
         linhas.push(
             "",
-            `Figuras:\t${numeroFiguras}`,
-            `Total das figuras:\t${formatarEuroExportacao(baseFiguras)} €`,
+            `${t("figuras")}\t${numeroFiguras}`,
+            `${t("totalFiguras")}\t${formatarEuroExportacao(baseFiguras)} €`,
             "",
-            ...criarLinhasOutrosEnviosOlxExportacao(encomenda, itens, baseFiguras, { nome: String(envio || "Envio"), portes })
+            ...criarLinhasOutrosEnviosOlxExportacao(encomenda, itens, baseFiguras, aguardaResposta ? null : { nome: String(envio || "Envio"), portes })
         );
         }
         linhas.push("", ...criarLinhasDadosClienteExportacao(encomenda));

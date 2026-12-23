@@ -1045,10 +1045,12 @@ function obterOpcoesEnvioPlataforma(regiao, peso, plataforma = obterPlataformaAt
     if (plataforma === 'Todocoleccion' && !opcoesTabela.some(opcao => opcao.id === 'inpost_registado')) {
         opcoesTabela = [...opcoesTabela, obterOpcaoInPostTodocoleccionFallback(peso)];
     }
+    // Entrega em mão (Tomar) só faz sentido para envios para Portugal.
+    const entregaMaoDisponivel = !regiao || String(regiao).toLowerCase() === 'portugal';
     return juntarOpcoesEnvioPlataforma(
         padrao ? [padrao] : [],
         opcoesTabela,
-        [{ ...ENTREGA_MAO_PLATAFORMA }],
+        entregaMaoDisponivel ? [{ ...ENTREGA_MAO_PLATAFORMA }] : [],
         padrao ? [] : [{ ...ENVIO_AGUARDA_RESPOSTA_PLATAFORMA }]
     );
 }
@@ -3415,6 +3417,65 @@ function criarTextoEncomendaWallapop() {
     return '\ufeff' + anexarFigurasRepetidasAoTextoPlataforma(linhas).join('\r\n');
 }
 
+// TXT para o cliente (OLX, WhatsApp, E-mail): em espanhol quando o envio é para Espanha.
+const TEXTOS_TXT_CLIENTE_PLATAFORMA = {
+    pt: {
+        produtos: 'Produtos:', figuras: 'Figuras:', totalFiguras: 'Total das figuras:',
+        acresce: 'Ao valor das figuras acresce o custo da forma de entrega que escolher:',
+        custo: 'Custo', semCusto: 'sem custo', pergunta: 'Qual destas formas de entrega prefere?',
+        outros: 'Pode ainda optar por outros tipos de envio disponíveis de acordo com as opções configuradas no site.',
+        oferecidos: 'portes oferecidos', totalPagar: 'Total a pagar:',
+        nome: 'Nome:', morada: 'Morada:', telefone: 'Telefone:', email: 'E-mail:',
+        notaInPost: 'Nota: com a InPost, a encomenda não é entregue em casa, mas sim num ponto de recolha à sua escolha. Se preferir este envio, indique-me o seu e-mail: vai receber uma mensagem da InPost onde pode escolher o ponto mais conveniente e completar os dados de envio.',
+        notaInPostComEmail: 'Nota: com a InPost, a encomenda não é entregue em casa, mas sim num ponto de recolha à sua escolha. Se escolher este envio, vai receber no seu e-mail uma mensagem da InPost onde pode escolher o ponto mais conveniente e completar os dados de envio.'
+    },
+    es: {
+        produtos: 'Productos:', figuras: 'Figuras:', totalFiguras: 'Total de las figuras:',
+        acresce: 'Al valor de las figuras se suma el coste de la forma de envío que elija:',
+        custo: 'Coste', semCusto: 'sin coste', pergunta: '¿Cuál de estas formas de envío prefiere?',
+        outros: 'También puede elegir otras formas de envío disponibles según las opciones de la tienda.',
+        oferecidos: 'envío gratuito', totalPagar: 'Total a pagar:',
+        nome: 'Nombre:', morada: 'Dirección:', telefone: 'Teléfono:', email: 'Correo electrónico:',
+        notaInPost: 'Nota: con InPost, el pedido no se entrega en casa, sino en un punto de recogida o taquilla a su elección. Si prefiere este envío, indíqueme su correo electrónico: recibirá un mensaje de InPost donde podrá elegir el punto más conveniente y completar los datos de envío.',
+        notaInPostComEmail: 'Nota: con InPost, el pedido no se entrega en casa, sino en un punto de recogida o taquilla a su elección. Si elige este envío, recibirá en su correo electrónico un mensaje de InPost donde podrá elegir el punto más conveniente y completar los datos de envío.'
+    }
+};
+
+function obterRegiaoTxtClientePlataforma(envio = obterEnvioParaFicheirosPlataforma()) {
+    return String(envio?.regiao || document.getElementById('plataforma-pais-envio')?.value || 'portugal').toLowerCase();
+}
+
+function linguaTxtClientePlataforma(envio) {
+    return obterRegiaoTxtClientePlataforma(envio) === 'espanha' ? 'es' : 'pt';
+}
+
+function textoTxtClientePlataforma(chave, envio) {
+    const lingua = linguaTxtClientePlataforma(envio);
+    return TEXTOS_TXT_CLIENTE_PLATAFORMA[lingua][chave] ?? TEXTOS_TXT_CLIENTE_PLATAFORMA.pt[chave];
+}
+
+// Nomes dos envios em espanhol (vêm da tabela de portes em português).
+function traduzirNomeEnvioTxtPlataforma(nome, lingua) {
+    if (lingua !== 'es') return nome;
+    return String(nome || '')
+        .replace(/com seguimento e seguro/gi, 'con seguimiento y seguro')
+        .replace(/com seguimento/gi, 'con seguimiento')
+        .replace(/com seguro/gi, 'con seguro')
+        .replace(/\bRegistado\b/gi, 'Certificado')
+        .replace(/^CTT\b/i, 'Correos de Portugal (CTT)');
+}
+
+function emailClienteTxtPlataforma() {
+    if (obterPlataformaParaFicheiros() !== 'E-mail') return '';
+    return String(
+        perfilExternoDetetado?.email
+        || fichaClientePlataformaAtual?.cliente?.email
+        || encomendaPlataformaEmEdicao?.referencia_externa
+        || obterEncomendaGravadaFicheirosPlataforma()?.referencia_externa
+        || ''
+    ).trim();
+}
+
 function criarLinhasDadosClienteOlx() {
     const dadosCliente = obterEncomendaGravadaFicheirosPlataforma()?.cliente || obterDadosClientePlataforma();
     const moradaCliente = [
@@ -3423,10 +3484,15 @@ function criarLinhasDadosClienteOlx() {
         dadosCliente.cidade,
         dadosCliente.pais
     ].filter(Boolean).join(', ');
+    const email = emailClienteTxtPlataforma();
+    const telefone = /@/.test(String(dadosCliente.telefone || '')) ? '' : String(dadosCliente.telefone || '');
+    const t = chave => textoTxtClientePlataforma(chave);
+    const moradaFinal = linguaTxtClientePlataforma() === 'es' ? moradaCliente.replace(/\bEspanha\b/g, 'España') : moradaCliente;
     return [
-        `Nome:\t${obterEncomendaGravadaFicheirosPlataforma()?.nome_cliente || obterNomeClientePlataforma()}`,
-        `Morada:\t${moradaCliente}`,
-        `Telefone:\t${dadosCliente.telefone}`
+        `${t('nome')}\t${obterEncomendaGravadaFicheirosPlataforma()?.nome_cliente || obterNomeClientePlataforma()}`,
+        `${t('morada')}\t${moradaFinal}`,
+        ...(email && !telefone ? [] : [`${t('telefone')}\t${telefone}`]),
+        ...(email ? [`${t('email')}\t${email}`] : [])
     ];
 }
 
@@ -3495,15 +3561,17 @@ function envioInPostTxtPlataforma(opcao) {
     return id.includes('inpost') || nome.includes('inpost');
 }
 
-function criarNotaInPostTxtPlataforma() {
-    return 'Nota: com a InPost, a encomenda não é entregue em casa, mas sim num ponto de recolha à sua escolha. Se preferir este envio, indique-me o seu e-mail: vai receber uma mensagem da InPost onde pode escolher o ponto mais conveniente e completar os dados de envio.';
+function criarNotaInPostTxtPlataforma(envio) {
+    // Na origem E-mail já temos o e-mail do cliente: não é preciso pedi-lo.
+    return textoTxtClientePlataforma(emailClienteTxtPlataforma() ? 'notaInPostComEmail' : 'notaInPost', envio);
 }
 
 // Uma opção de envio no TXT do OLX: nome numa linha, portes e total bem separados na seguinte.
-function linhasOpcaoEnvioTxtPlataforma(nome, portes, total) {
+function linhasOpcaoEnvioTxtPlataforma(nome, portes, total, envio) {
+    const t = chave => textoTxtClientePlataforma(chave, envio);
     return [
         `- ${nome}`,
-        `    Custo: ${Number(portes || 0) > 0 ? `${formatarEuroWallapop(portes)} \u20ac` : 'sem custo'}   |   Total: ${formatarEuroWallapop(total)} \u20ac`,
+        `    ${t('custo')}: ${Number(portes || 0) > 0 ? `${formatarEuroWallapop(portes)} \u20ac` : t('semCusto')}   |   Total: ${formatarEuroWallapop(total)} \u20ac`,
         ''
     ];
 }
@@ -3523,11 +3591,13 @@ function criarLinhasOutrosEnviosOlxPlataforma(envio, baseFiguras = null, opcaoAt
         return true;
     });
     const incluirNotaInPost = envioInPostTxtPlataforma(envio) || alternativas.some(envioInPostTxtPlataforma);
+    const lingua = linguaTxtClientePlataforma(envio);
+    const t = chave => textoTxtClientePlataforma(chave, envio);
 
     if (!alternativas.length && !opcaoAtual) {
         return [
-            'Pode ainda optar por outros tipos de envio disponíveis de acordo com as opções configuradas no site.',
-            ...(incluirNotaInPost ? ['', criarNotaInPostTxtPlataforma()] : [])
+            t('outros'),
+            ...(incluirNotaInPost ? ['', criarNotaInPostTxtPlataforma(envio)] : [])
         ];
     }
 
@@ -3551,22 +3621,23 @@ function criarLinhasOutrosEnviosOlxPlataforma(envio, baseFiguras = null, opcaoAt
     listaOpcoes.forEach(({ nome: nomeOriginal, portes }) => {
         let nome = nomeOriginal;
         if (/inpost/i.test(nome) && !/seguro/i.test(nome)) nome = /com seguimento/i.test(nome) ? `${nome} e seguro` : `${nome} com seguro`;
+        nome = traduzirNomeEnvioTxtPlataforma(nome, lingua);
         if (baseFiguras === null) {
             linhasOpcoes.push(`- ${nome}: ${formatarEuroWallapop(portes)} \u20ac`);
             return;
         }
         // Total com estes portes (o valor das figuras, com um eventual total manual, mantém-se).
-        linhasOpcoes.push(...linhasOpcaoEnvioTxtPlataforma(nome, portes, arredondarDinheiroPlataforma(baseFiguras + portes)));
+        linhasOpcoes.push(...linhasOpcaoEnvioTxtPlataforma(nome, portes, arredondarDinheiroPlataforma(baseFiguras + portes), envio));
     });
     while (linhasOpcoes.length && linhasOpcoes[linhasOpcoes.length - 1] === '') linhasOpcoes.pop();
     return [
-        'Ao valor das figuras acresce o custo da forma de entrega que escolher:',
+        t('acresce'),
         '',
         ...linhasOpcoes,
-        ...(incluirNotaInPost ? ['', criarNotaInPostTxtPlataforma()] : []),
+        ...(incluirNotaInPost ? ['', criarNotaInPostTxtPlataforma(envio)] : []),
         // No fim, pergunta ao cliente qual das opções quer.
         '',
-        'Qual destas formas de entrega prefere?'
+        t('pergunta')
     ];
 }
 
@@ -3580,8 +3651,9 @@ function criarTextoClienteOlx() {
     const numeroFiguras = itens.reduce((total, item) => total + Math.max(1, Number(item.quantidade) || 1), 0);
     // Valor das figuras para os outros envios: total geral sem os portes escolhidos (inclui um total manual).
     const baseFiguras = arredondarDinheiroPlataforma(totalGeral - Number(envio.portes || 0));
+    const t = chave => textoTxtClientePlataforma(chave, envio);
     // OLX: o texto vai para o cliente, por isso não leva a linha "Nome - Lote personalizado – CÓDIGO".
-    const linhas = ['Produtos:'];
+    const linhas = [t('produtos')];
     itens.forEach(item => {
         linhas.push(formatarLinhaTxtProdutoPlataforma(item));
     });
@@ -3593,19 +3665,19 @@ function criarTextoClienteOlx() {
     if (portesOferecidos) {
         linhas.push(
             '',
-            `Figuras:\t${numeroFiguras}`,
-            `Total das figuras:\t${formatarEuroWallapop(baseFiguras)} \u20ac`,
+            `${t('figuras')}\t${numeroFiguras}`,
+            `${t('totalFiguras')}\t${formatarEuroWallapop(baseFiguras)} \u20ac`,
             '',
-            `Envio: ${String(envio.nome || 'Envio').trim()} \u2013 portes oferecidos`,
-            `Total a pagar:\t${formatarEuroWallapop(totalGeral)} \u20ac`,
-            ...(envioInPostTxtPlataforma(envio) ? ['', criarNotaInPostTxtPlataforma()] : [])
+            `${linguaTxtClientePlataforma(envio) === 'es' ? 'Envío' : 'Envio'}: ${traduzirNomeEnvioTxtPlataforma(String(envio.nome || 'Envio').trim(), linguaTxtClientePlataforma(envio))} \u2013 ${t('oferecidos')}`,
+            `${t('totalPagar')}\t${formatarEuroWallapop(totalGeral)} \u20ac`,
+            ...(envioInPostTxtPlataforma(envio) ? ['', criarNotaInPostTxtPlataforma(envio)] : [])
         );
     } else {
     // Um só valor das figuras; os portes vêm na lista de envios (o escolhido em primeiro), cada um com o total.
     linhas.push(
         '',
-        `Figuras:\t${numeroFiguras}`,
-        `Total das figuras:\t${formatarEuroWallapop(baseFiguras)} \u20ac`,
+        `${t('figuras')}\t${numeroFiguras}`,
+        `${t('totalFiguras')}\t${formatarEuroWallapop(baseFiguras)} \u20ac`,
         '',
         ...criarLinhasOutrosEnviosOlxPlataforma(envio, baseFiguras, aguardaResposta ? null : { nome: envio.nome || 'Envio', portes: Number(envio.portes || 0) })
     );
@@ -4095,7 +4167,9 @@ async function carregarEncomendaPlataformaPorCodigo(codigo) {
     atualizarModoPlataforma();
     document.getElementById('wallapop-nome-encomenda').value = encomenda.nome_cliente || '';
     document.getElementById('wallapop-nome-cliente').value = '';
-    document.getElementById('plataforma-telefone-cliente').value = encomenda.telefone_cliente || encomenda.referencia_externa || '';
+    document.getElementById('plataforma-telefone-cliente').value = encomenda.origem === 'WhatsApp'
+        ? (encomenda.telefone_cliente || encomenda.referencia_externa || '')
+        : (/@/.test(String(encomenda.telefone_cliente || '')) ? '' : (encomenda.telefone_cliente || ''));
     document.getElementById('plataforma-link-perfil').value = encomenda.origem === 'WhatsApp'
         ? (encomenda.telefone_cliente || encomenda.referencia_externa || '')
         : encomenda.origem === 'E-mail'
