@@ -3523,10 +3523,23 @@ window.AdminEncomendaVista = (function () {
             linhaEnvio
         );
         acrescentarLinkEnvioWallapop(linhaEnvio, encomenda);
-        colunaContacto.appendChild(criarLinhaDetalhe("Pagamento", encomenda.metodo_pagamento));
+        // E-mail e WhatsApp: o "pagamento" gravado é só o nome da origem, que não diz nada; não se mostra.
+        const origemDetalhe = origemEncomenda(encomenda);
+        const pagamentoSoOrigem = ["e-mail", "whatsapp"].includes(origemDetalhe)
+            && normalizarTextoEnvio(encomenda.metodo_pagamento) === origemDetalhe;
+        if (!pagamentoSoOrigem) {
+            colunaContacto.appendChild(criarLinhaDetalhe("Pagamento", encomenda.metodo_pagamento));
+        }
 
-        if (encomenda.referencia_externa) {
-            colunaContacto.appendChild(criarLinhaDetalhe("Referência externa", encomenda.referencia_externa));
+        // A referência externa só aparece quando não repete o e-mail ou o telemóvel já mostrados.
+        const referenciaExterna = String(encomenda.referencia_externa || "").trim();
+        const soDigitos = valor => String(valor || "").replace(/\D/g, "").slice(-9);
+        const referenciaRepetida = referenciaExterna && (
+            referenciaExterna.toLowerCase() === String(dadosClienteEncomenda.email_cliente || "").trim().toLowerCase()
+            || (soDigitos(referenciaExterna).length === 9 && soDigitos(referenciaExterna) === soDigitos(dadosClienteEncomenda.telefone_cliente))
+        );
+        if (referenciaExterna && !referenciaRepetida) {
+            colunaContacto.appendChild(criarLinhaDetalhe("Referência externa", referenciaExterna));
         }
         if (encomenda.stock_reposto) {
             const rotuloStockReposto = estadoNormalizado(encomenda.estado) === "Devolvido"
