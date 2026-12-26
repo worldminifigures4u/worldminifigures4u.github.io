@@ -943,6 +943,75 @@ function montarFormularioCliente(dados, opcoes = {}) {
     return { formulario, checkboxAviso, cancelar, guardar };
 }
 
+// Link de perfil (Wallapop, Vinted, OLX, Todocoleccion)?
+function ehLinkPerfilClientes(valor) {
+    return /^https?:\/\/(?:[^/]+\.)?(?:wallapop\.com\/user\/|vinted\.[a-z.]+\/member\/|olx\.pt\/ads\/user\/|todocoleccion\.net\/usuario\/)/i.test(String(valor || "").trim());
+}
+
+// Ficha nova: com um link de perfil, vai buscar o nome público e o país (como a ficha aberta nas Plataformas).
+// Um link colado no "Nome de utilizador" passa para o "Link principal".
+function ligarPreenchimentoPerfilClientes(formulario) {
+    const campoNome = formulario.querySelector('input[name="nome_utilizador"]');
+    const campoLink = formulario.querySelector('[name="perfil_url_1"]');
+    const selectPais = formulario.querySelector('select[name="pais"]');
+    if (!campoLink) return;
+    let nomeAutomatico = "";
+    let paisEscolhidoAMao = false;
+    let ultimoLink = "";
+    let temporizador = null;
+    selectPais?.addEventListener("change", (evento) => { if (evento.isTrusted) paisEscolhidoAMao = true; });
+
+    const pedir = async (link) => {
+        if (!link || link === ultimoLink || !clientesClient?.functions || !ehLinkPerfilClientes(link)) return;
+        ultimoLink = link;
+        definirStatusClientes("A obter o nome e o país do perfil...");
+        try {
+            const { data, error } = await clientesClient.functions.invoke("wallapop", { body: { pais_perfil: link } });
+            if (String(campoLink.value || "").trim() !== link || !formulario.isConnected) return;
+            if (error || !data?.ok) { definirStatusClientes(""); return; }
+            const preenchidos = [];
+            const nome = String(data.nome || "").trim();
+            if (nome && campoNome && (!campoNome.value.trim() || campoNome.value.trim() === nomeAutomatico || ehLinkPerfilClientes(campoNome.value))) {
+                campoNome.value = nome;
+                nomeAutomatico = nome;
+                preenchidos.push("nome");
+            }
+            const pais = window.PaisesCliente?.normalizarPaisParaOpcao?.(data.pais || data.codigo || "") || "";
+            if (pais && selectPais && !paisEscolhidoAMao && [...selectPais.options].some((o) => o.value === pais)) {
+                selectPais.value = pais;
+                selectPais.dataset.paisPorDefeito = "0";
+                preenchidos.push("país");
+            }
+            definirStatusClientes(preenchidos.length
+                ? `Preenchido a partir do perfil: ${preenchidos.join(" e ")}.`
+                : (pais || nome ? "" : "O perfil não indica o país: confirma com o comprador."));
+        } catch (_) {
+            definirStatusClientes("");
+        }
+    };
+
+    const aoAlterar = (evento) => {
+        const alvo = evento.target;
+        if (alvo === campoNome && ehLinkPerfilClientes(alvo.value)) {
+            // Link no nome de utilizador: passa para o Link principal (se estiver vazio).
+            const link = alvo.value.trim();
+            if (!String(campoLink.value || "").trim()) campoLink.value = link;
+            alvo.value = "";
+            clearTimeout(temporizador);
+            temporizador = setTimeout(() => pedir(String(campoLink.value || "").trim()), 0);
+            return;
+        }
+        if (alvo !== campoLink) return;
+        clearTimeout(temporizador);
+        const link = String(alvo.value || "").trim();
+        temporizador = setTimeout(() => pedir(link), evento.type === "input" ? 600 : 0);
+    };
+    formulario.addEventListener("input", aoAlterar);
+    formulario.addEventListener("change", aoAlterar);
+    const inicial = String(campoLink.value || "").trim();
+    if (inicial) setTimeout(() => pedir(inicial), 0);
+}
+
 function renderizarFormularioCliente(dados, modo = "novo") {
     if (modo !== "novo") {
         renderizarEdicaoCliente(dados);
@@ -952,11 +1021,13 @@ function renderizarFormularioCliente(dados, modo = "novo") {
     const ficha = document.getElementById("clientes-ficha");
     clienteAbertoId = "";
     renderizarClientesLista();
-    ficha.replaceChildren(montarFormularioCliente(dados, {
+    const { formulario } = montarFormularioCliente(dados, {
         novoCliente: true,
         mostrarCancelar: true,
         acoesAntesCampos: true
-    }).formulario);
+    });
+    ficha.replaceChildren(formulario);
+    ligarPreenchimentoPerfilClientes(formulario);
 }
 
 function renderizarEdicaoCliente(dados) {

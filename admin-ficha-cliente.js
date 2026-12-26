@@ -304,7 +304,18 @@
             }
         };
 
+        const ehLinkPerfil = valor => /^https?:\/\/(?:[^/]+\.)?(?:wallapop\.com\/user\/|vinted\.[a-z.]+\/member\/|olx\.pt\/ads\/user\/|todocoleccion\.net\/usuario\/)/i.test(String(valor || '').trim());
         const aoAlterar = (evento) => {
+            // Link colado no "Nome de utilizador": passa para o Link principal (se estiver vazio).
+            if (evento.target === campoNome && ehLinkPerfil(campoNome.value)) {
+                const campoLink = formulario.querySelector('[name="perfil_url_1"]');
+                const link = campoNome.value.trim();
+                campoNome.value = '';
+                if (campoLink && !String(campoLink.value || '').trim()) campoLink.value = link;
+                clearTimeout(temporizador);
+                temporizador = setTimeout(() => pedir(String(campoLink?.value || '').trim()), 0);
+                return;
+            }
             if (evento.target?.name !== 'perfil_url_1') return;
             clearTimeout(temporizador);
             const link = String(evento.target.value || '').trim();
