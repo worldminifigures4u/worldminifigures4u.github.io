@@ -23,7 +23,7 @@
                 return carregarScript('paises-cliente.js?v=20261204-pais-real');
             })
             .then(function () {
-                return carregarScript('encomendas.js?v=20261226-perfil-auto');
+                return carregarScript('encomendas.js?v=20261227-criar-contacto');
             });
 
         return promessaEncomendasJs;

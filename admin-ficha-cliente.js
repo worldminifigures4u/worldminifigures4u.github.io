@@ -518,7 +518,13 @@
         const paisInicial = (opcoes.pais && (global.PaisesCliente?.normalizarPaisParaOpcao(opcoes.pais) || opcoes.pais))
             || global.PaisesCliente?.paisPredefinidoPlataforma(plataformaInicial) || 'Portugal';
         const { formulario } = montarFormularioClienteModal({
-            cliente: { nome: '', nome_utilizador: nomeInicial, pais: paisInicial },
+            cliente: {
+                nome: '',
+                nome_utilizador: nomeInicial,
+                pais: paisInicial,
+                email: String(opcoes.email || '').trim(),  // ex.: encomenda por e-mail na página Plataformas
+                telefone: String(opcoes.telefone || '').trim()  // ex.: encomenda por WhatsApp
+            },
             perfis: urlInicial ? [{ url: urlInicial }] : [],
             modoCriacao: true,
             onCancelar: fecharFichaClienteAdmin,

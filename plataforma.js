@@ -717,7 +717,7 @@ function garantirFichaClientePlataforma() {
                 return carregarScriptAdmin('paises-cliente.js?v=20261204-pais-real');
             })
             .then(function () {
-                return carregarScriptAdmin('admin-ficha-cliente.js?v=20261226-perfil-auto');
+                return carregarScriptAdmin('admin-ficha-cliente.js?v=20261227-criar-contacto');
             })
             .then(function () {
                 window.AdminFichaCliente?.configurar({
@@ -859,6 +859,24 @@ async function carregarFichaClientePlataforma(encomendaId) {
     return data;
 }
 
+// Sem ficha para o e-mail ou telemóvel: abre logo a criação da ficha, já com esse contacto e o país de envio escolhido.
+function abrirCriacaoClienteContactoPlataforma(contacto = {}) {
+    const modalCliente = document.getElementById('admin-cliente-modal');
+    if (modalCliente && !modalCliente.hidden) return;
+    const selectPais = document.getElementById('plataforma-pais-envio');
+    const pais = selectPais?.selectedOptions?.[0]?.textContent?.trim() || '';
+    garantirFichaClientePlataforma().then(function () {
+        window.AdminFichaCliente?.abrirCriacao({
+            email: contacto.email || '',
+            telefone: contacto.telefone || '',
+            pais,
+            onCriado: async () => {
+                await carregarFichaClientePorPerfilPlataforma({ abrirCriacao: false });
+            }
+        });
+    }).catch(console.error);
+}
+
 async function carregarFichaClientePorPerfilPlataforma(opcoes = {}) {
     const abrirCriacao = opcoes.abrirCriacao !== false;
     const linkPerfil = document.getElementById('plataforma-link-perfil')?.value.trim() || '';
@@ -887,6 +905,7 @@ async function carregarFichaClientePorPerfilPlataforma(opcoes = {}) {
         fichaClientePlataformaAtual = null;
         renderizarFichaClientePlataforma(null);
         atualizarBarraPerfilPlataforma({ erro: true, texto: `E-mail ${email}: sem ficha de cliente com este e-mail.` });
+        if (abrirCriacao) abrirCriacaoClienteContactoPlataforma({ email });
         return { sucesso: false, email: true };
     }
     if (perfilExternoDetetado.plataforma === 'WhatsApp') {
@@ -912,6 +931,7 @@ async function carregarFichaClientePorPerfilPlataforma(opcoes = {}) {
         document.getElementById('plataforma-telefone-cliente').value = telefone;
         renderizarFichaClientePlataforma(null);
         atualizarBarraPerfilPlataforma({ texto: `WhatsApp ${telefone}: sem ficha de cliente com este telemóvel.` });
+        if (abrirCriacao) abrirCriacaoClienteContactoPlataforma({ telefone });
         return { sucesso: false, whatsapp: true };
     }
     definirStatusWallapop('');
