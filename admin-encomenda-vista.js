@@ -465,11 +465,29 @@ window.AdminEncomendaVista = (function () {
         }
     }
 
-    async function guardarMarcacaoOrdemItemRemota(encomenda, item, indice, marcacao) {
+    // As marcas são gravadas uma de cada vez e sempre sobre a lista de produtos atual da base de dados
+    // (outro PC, ou uma edição em Plataformas, pode ter mudado a encomenda desde que foi aberta aqui).
+    let filaMarcacoesOrdem = Promise.resolve();
+
+    function guardarMarcacaoOrdemItemRemota(encomenda, item, indice, marcacao) {
+        const tarefa = filaMarcacoesOrdem
+            .catch(() => {})
+            .then(() => gravarMarcacaoOrdemItemRemota(encomenda, item, indice, marcacao));
+        filaMarcacoesOrdem = tarefa;
+        return tarefa;
+    }
+
+    async function gravarMarcacaoOrdemItemRemota(encomenda, item, indice, marcacao) {
         if (!encomenda?.id) return false;
         const chave = chaveItemMarcacaoOrdem(item, indice);
         const valor = normalizarMarcacaoOrdem(marcacao);
-        const produtos = obterProdutos(encomenda).map((produto, produtoIndice) => {
+        const atual = await obterClient()
+            .from("encomendas")
+            .select("id, produtos")
+            .eq("id", String(encomenda.id))
+            .single();
+        if (atual.error) throw atual.error;
+        const produtos = obterProdutos(atual.data || encomenda).map((produto, produtoIndice) => {
             const copia = { ...produto };
             if (chaveItemMarcacaoOrdem(copia, produtoIndice) !== chave) return copia;
             if (valor) copia.marcacao_ordem = valor;
