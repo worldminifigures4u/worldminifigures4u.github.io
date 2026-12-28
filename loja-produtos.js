@@ -1342,6 +1342,7 @@ function criarCardProduto(prod) {
 
     const abrirAmpliacaoAtual = () => {
         garantirListenersModalFotoLoja();
+        window.registarEventoVisita?.('foto', { produto_id: prod?.id });
         abrirFotoProdutoAmpliada({
             urls: listaImagens.length ? listaImagens : [imagemFallback],
             indice: imagemAtual,

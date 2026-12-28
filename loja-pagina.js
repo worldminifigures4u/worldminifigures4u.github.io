@@ -21,7 +21,7 @@
     function garantirCartMiniLoja() {
         if (typeof adicionarAoCarrinho === 'function') return Promise.resolve();
         if (!promessaCartMini) {
-            promessaCartMini = carregarScript('cart-mini.js?v=20260711-leve');
+            promessaCartMini = carregarScript('cart-mini.js?v=20261228-visitas');
         }
         return promessaCartMini;
     }
@@ -38,7 +38,7 @@
         if (typeof carregarProdutosDaNuvem === 'function') return Promise.resolve();
         if (!promessaLojaProdutos) {
             promessaLojaProdutos = garantirCartMiniLoja()
-                .then(() => carregarScript('loja-produtos.js?v=20261122-antiguidade'));
+                .then(() => carregarScript('loja-produtos.js?v=20261228-visitas'));
         }
         return promessaLojaProdutos;
     }
@@ -291,7 +291,7 @@
 
     function agendarPrefetchModulosLoja() {
         const iniciar = function () {
-            ['loja-produtos.js?v=20261122-antiguidade', 'cart-mini.js?v=20260711-leve'].forEach(function (href) {
+            ['loja-produtos.js?v=20261228-visitas', 'cart-mini.js?v=20261228-visitas'].forEach(function (href) {
                 if (document.querySelector('link[rel="prefetch"][href="' + href + '"]')) return;
                 const link = document.createElement('link');
                 link.rel = 'prefetch';

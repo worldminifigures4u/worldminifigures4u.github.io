@@ -611,3 +611,25 @@ html:not(.admin-light-mode) .estatisticas-metrica-lucro strong { color: #39d353;
     .estatisticas-parado-linha { grid-template-columns: minmax(0, 1fr) 44px 86px 70px; gap: 6px; font-size: 12px; }
     .estatisticas-parado-periodo { white-space: normal; }
 }
+
+/* Visitas do site */
+.estatisticas-visitas {
+    margin-top: 14px;
+}
+
+.estatisticas-visitas > .estatisticas-painel {
+    min-height: 0;
+}
+
+.estatisticas-visitas .estatisticas-metricas {
+    margin-bottom: 0;
+}
+
+.estatisticas-visitas-figura-linha {
+    grid-template-columns: minmax(0, 1fr) 110px 110px;
+}
+
+.estatisticas-visitas-figura-linha small {
+    margin-left: 6px;
+    color: #999;
+}

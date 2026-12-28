@@ -34,6 +34,7 @@ function limparCarrinho() {
 }
 
 function adicionarAoCarrinho(prod) {
+    window.registarEventoVisita?.('carrinho', { produto_id: prod?.id });
     const itemExistente = carrinho.find(item => item.id === prod.id);
 
     if (itemExistente) {

@@ -17,7 +17,7 @@
     function garantirCartMini() {
         if (typeof adicionarAoCarrinho === 'function') return Promise.resolve();
         if (!promessaCartMini) {
-            promessaCartMini = carregarScript('cart-mini.js?v=20260711-leve');
+            promessaCartMini = carregarScript('cart-mini.js?v=20261228-visitas');
         }
         return promessaCartMini;
     }

@@ -19,7 +19,7 @@
     <link rel="apple-touch-icon" href="fp-ring-favicon-192.png">
     <link rel="stylesheet" href="styles.css?v=20261016-limpar-sem-tapar">
     <link rel="stylesheet" href="styles-admin.css?v=20260920-guardar-verde">
-    <link rel="stylesheet" href="estatisticas.css?v=20261113-topo-duas-colunas">
+    <link rel="stylesheet" href="estatisticas.css?v=20261228-visitas">
     <link rel="stylesheet" href="admin-light.css?v=20261207-cores-estados">
     <link rel="stylesheet" href="styles-tema.css?v=20260721-sem-underline" media="print" data-async-css>
     <noscript><link rel="stylesheet" href="styles-tema.css?v=20260721-sem-underline"></noscript>
@@ -212,6 +212,66 @@
             </article>
         </section>
 
+        <section class="estatisticas-visitas" id="estatisticas-visitas" aria-label="Visitas do site">
+            <article class="estatisticas-painel">
+                <div class="estatisticas-painel-cabecalho">
+                    <div>
+                        <h2>Visitas do site</h2>
+                        <p class="estatisticas-parado-resumo" id="estatisticas-visitas-resumo">A carregar visitas...</p>
+                    </div>
+                    <label class="estatisticas-parado-periodo">
+                        Período
+                        <select id="estatisticas-visitas-dias" aria-label="Período das visitas">
+                            <option value="1">Hoje</option>
+                            <option value="7">7 dias</option>
+                            <option value="30" selected>30 dias</option>
+                            <option value="90">90 dias</option>
+                            <option value="365">365 dias</option>
+                        </select>
+                    </label>
+                </div>
+                <section class="estatisticas-metricas" aria-label="Indicadores das visitas">
+                    <article><span>Visitantes</span><strong id="estatisticas-visitas-visitantes">0</strong></article>
+                    <article><span>Páginas vistas</span><strong id="estatisticas-visitas-paginas">0</strong></article>
+                    <article><span>Visitantes hoje</span><strong id="estatisticas-visitas-hoje">0</strong></article>
+                    <article><span>Fotos ampliadas</span><strong id="estatisticas-visitas-fotos">0</strong></article>
+                    <article><span>Adicionadas ao carrinho</span><strong id="estatisticas-visitas-carrinho">0</strong></article>
+                </section>
+            </article>
+            <section class="estatisticas-grid estatisticas-grid-principal">
+                <article class="estatisticas-painel">
+                    <h2>Visitantes por dia</h2>
+                    <div class="estatisticas-barras" id="estatisticas-visitas-por-dia"></div>
+                </article>
+                <article class="estatisticas-painel">
+                    <h2>De onde vêm</h2>
+                    <div class="estatisticas-barras" id="estatisticas-visitas-origens"></div>
+                </article>
+                <article class="estatisticas-painel">
+                    <h2>Páginas mais vistas</h2>
+                    <div class="estatisticas-barras" id="estatisticas-visitas-paginas-top"></div>
+                </article>
+                <article class="estatisticas-painel">
+                    <h2>Países</h2>
+                    <div class="estatisticas-barras" id="estatisticas-visitas-paises"></div>
+                </article>
+                <article class="estatisticas-painel">
+                    <h2>Dispositivos</h2>
+                    <div class="estatisticas-barras" id="estatisticas-visitas-dispositivos"></div>
+                </article>
+                <article class="estatisticas-painel">
+                    <h2>O que pesquisam</h2>
+                    <div class="estatisticas-barras" id="estatisticas-visitas-pesquisas"></div>
+                </article>
+            </section>
+            <section class="estatisticas-grid estatisticas-grid-comparacao">
+                <article class="estatisticas-painel">
+                    <h2>Figuras com mais interesse</h2>
+                    <div class="estatisticas-tabela" id="estatisticas-visitas-figuras"></div>
+                </article>
+            </section>
+        </section>
+
         <p class="wallapop-status" id="estatisticas-status" data-aviso-flutuante="todos" aria-live="polite"></p>
     </main>
 
@@ -220,6 +280,7 @@
 <script src="agenda-alertas.js?v=20260920-entre-abas" defer></script>
     <script src="admin-theme.js?v=20260826-light-mode" defer></script>
     <script src="estatisticas.js?v=20261222-origem-email" defer></script>
+    <script src="estatisticas-visitas.js?v=20261228-visitas" defer></script>
 <script src="campo-limpar.js?v=20261003-lados-trocados" defer></script>
 <script src="inline-listeners-base.js?v=20260929-menu-telemovel" defer></script>
 <script src="inline-listeners-admin.js?v=20260713-r25" defer></script>
