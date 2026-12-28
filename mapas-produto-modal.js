@@ -1454,6 +1454,8 @@ function renderizarHistoricoEncomendasFornecedorMapa(conteudo, produto, pedidos)
     thead.appendChild(linhaCabecalho);
 
     const tbody = document.createElement("tbody");
+    let totalRecebido = 0;
+    let totalPorReceber = 0;
     linhas.forEach((linha) => {
         const tr = document.createElement("tr");
         if (linha.origem === "marcacao") {
@@ -1500,6 +1502,8 @@ function renderizarHistoricoEncomendasFornecedorMapa(conteudo, produto, pedidos)
         const naoComprada = String(item?.estado_fornecedor || "").trim().toUpperCase() === "NAO_COMPRAR"
             || String(item?.origem_ajuste || "").trim() === "nao-comprar";
         const precoTexto = textoPrecoItemHistoricoFornecedorMapa(item);
+        totalRecebido += Math.max(0, Number(recebido) || 0);
+        if (!emFalta && !emEx && !naoComprada) totalPorReceber += Math.max(0, (Number(pedidoQtd) || 0) - (Number(recebido) || 0));
         if (naoComprada) tr.classList.add("mapas-produto-historico-nao-comprada");
         const estadoTexto = emFalta && !naoComprada
             ? "Sem stock no fornecedor"
@@ -1539,6 +1543,18 @@ function renderizarHistoricoEncomendasFornecedorMapa(conteudo, produto, pedidos)
 
     tabela.append(thead, tbody);
     conteudo.appendChild(tabela);
+
+    // Total de unidades recebidas a seguir ao título "Histórico a fornecedores" (como no Histórico de vendas).
+    const legenda = conteudo.closest("fieldset")?.querySelector("legend");
+    if (legenda) {
+        legenda.querySelector(".mapas-produto-legenda-resumo")?.remove();
+        const resumo = document.createElement("span");
+        resumo.className = "mapas-produto-legenda-resumo";
+        let texto = `· ${totalRecebido} ${totalRecebido === 1 ? "unidade" : "unidades"}`;
+        if (totalPorReceber > 0) texto += ` · ${totalPorReceber} por receber`;
+        resumo.textContent = texto;
+        legenda.append(" ", resumo);
+    }
 }
 
 // Último preço de cada fornecedor (comprado ou estimado de uma figura não comprada), com ★ no mais barato.
