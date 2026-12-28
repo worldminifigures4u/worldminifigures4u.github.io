@@ -171,7 +171,7 @@ function montarTabelaPortesDeLinhas(linhas) {
 
     (linhas || []).forEach((linha) => {
         if (!linha || linha.ativo === false) return;
-        if (String(linha.metodo_id || '') === 'entrega_tomar') return;
+        if (['entrega_tomar', 'entrega_samora'].includes(String(linha.metodo_id || ''))) return;
         const zona = String(linha.zona || '');
         if (!tabela[zona]) return;
         const pesoAte = pesoAteParaJs(linha.peso_ate_g);

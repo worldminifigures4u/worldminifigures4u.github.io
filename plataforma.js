@@ -993,14 +993,15 @@ function calcularPesoPlataforma() {
     ), 0);
 }
 
-const ENTREGA_MAO_PLATAFORMA = {
-    id: 'entrega_tomar',
-    nome: 'Entrega em mão em Tomar',
-    valor: 0
-};
+// Entregas em mão (só Portugal, sem portes).
+const ENTREGAS_MAO_PLATAFORMA = [
+    { id: 'entrega_tomar', nome: 'Entrega em mão em Tomar', valor: 0 },
+    { id: 'entrega_samora', nome: 'Entrega em mão em Samora Correia', valor: 0 }
+];
+const IDS_ENTREGA_MAO_PLATAFORMA = new Set(ENTREGAS_MAO_PLATAFORMA.map(opcao => opcao.id));
 
 function metodoEnvioEntregaMaoPlataforma(id) {
-    return String(id || '').trim().toLowerCase().replace(/\s+/g, '_') === 'entrega_tomar';
+    return IDS_ENTREGA_MAO_PLATAFORMA.has(String(id || '').trim().toLowerCase().replace(/\s+/g, '_'));
 }
 
 // Opção provisória: o cliente ainda não escolheu a forma de envio (portes a 0 até se saber).
@@ -1065,12 +1066,12 @@ function obterOpcoesEnvioPlataforma(regiao, peso, plataforma = obterPlataformaAt
     if (plataforma === 'Todocoleccion' && !opcoesTabela.some(opcao => opcao.id === 'inpost_registado')) {
         opcoesTabela = [...opcoesTabela, obterOpcaoInPostTodocoleccionFallback(peso)];
     }
-    // Entrega em mão (Tomar) só faz sentido para envios para Portugal.
+    // Entrega em mão (Tomar ou Samora Correia) só faz sentido para envios para Portugal.
     const entregaMaoDisponivel = !regiao || String(regiao).toLowerCase() === 'portugal';
     return juntarOpcoesEnvioPlataforma(
         padrao ? [padrao] : [],
         opcoesTabela,
-        entregaMaoDisponivel ? [{ ...ENTREGA_MAO_PLATAFORMA }] : [],
+        entregaMaoDisponivel ? ENTREGAS_MAO_PLATAFORMA.map(opcao => ({ ...opcao })) : [],
         padrao ? [] : [{ ...ENVIO_AGUARDA_RESPOSTA_PLATAFORMA }]
     );
 }
@@ -3535,7 +3536,7 @@ function criarTextoSitePlataforma() {
     if (metodoEnvioAguardaRespostaPlataforma(envio.id)) {
         linhas.push('Portes de envio:\ta confirmar');
     } else if (entregaMao) {
-        linhas.push(`${nomeEnvio || 'Entrega em m\u00e3o em Tomar'}:\t${formatarEuroWallapop(portes)} \u20ac`);
+        linhas.push(`${nomeEnvio || 'Entrega em m\u00e3o'}:\t${formatarEuroWallapop(portes)} \u20ac`);
     } else {
         linhas.push(`Portes de envio${nomeEnvio ? ` (${nomeEnvio})` : ''}:\t${formatarEuroWallapop(portes)} \u20ac`);
     }

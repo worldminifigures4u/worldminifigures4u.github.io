@@ -235,10 +235,14 @@ window.AdminEncomendaVista = (function () {
         return "envio registado";
     }
 
+    // Entregas em mão (só Portugal, sem portes nem código de seguimento).
+    const ENTREGAS_MAO_ENCOMENDA = ["Entrega em mão em Tomar", "Entrega em mão em Samora Correia"];
+    const IDS_ENTREGA_MAO_ENCOMENDA = new Set(["entrega_tomar", "entrega_samora"]);
+
     function envioExigeCodigoSeguimento(encomenda) {
         if (origemEncomenda(encomenda) === "wallapop" || origemEncomenda(encomenda) === "vinted") return false;
         const metodoId = normalizarTextoEnvio(encomenda?.metodo_envio).replace(/\s+/g, "_");
-        if (metodoId === "entrega_tomar") return false;
+        if (IDS_ENTREGA_MAO_ENCOMENDA.has(metodoId)) return false;
         if (typeof obterMetaMetodoEnvio === "function") {
             const meta = obterMetaMetodoEnvio(metodoId);
             if (meta) return meta.registado === true;
@@ -252,7 +256,7 @@ window.AdminEncomendaVista = (function () {
 
     function mostrarCampoSeguimento(encomenda) {
         const metodoId = normalizarTextoEnvio(encomenda?.metodo_envio).replace(/\s+/g, "_");
-        if (metodoId === "entrega_tomar" || metodoId === "aguarda_resposta") return false;
+        if (IDS_ENTREGA_MAO_ENCOMENDA.has(metodoId) || metodoId === "aguarda_resposta") return false;
         const nome = normalizarTextoEnvio(encomenda?.metodo_envio_nome);
         if (nome.includes("entrega em mao") || nome.includes("entrega em mão")) return false;
         return true;
@@ -1865,7 +1869,7 @@ window.AdminEncomendaVista = (function () {
         const alternativas = opcoes.filter(opcao => {
             const id = normalizarChaveEnvioExportacao(opcao?.id);
             if (id === "aguarda_resposta") return false;
-            // Entrega em mão (Tomar) só para envios para Portugal.
+            // Entrega em mão (Tomar ou Samora Correia) só para envios para Portugal.
             if (lingua === "es" && normalizarTextoEnvio(opcao?.nome || opcao?.nome_exibicao).includes("entrega em mao")) return false;
             const nome = normalizarTextoEnvio(opcao?.nome || opcao?.nome_exibicao);
             if (metodoAtual && id === metodoAtual) return false;
@@ -1893,8 +1897,14 @@ window.AdminEncomendaVista = (function () {
         if (opcaoAtual && baseFiguras !== null) listaOpcoes.push({ nome: opcaoAtual.nome, portes: Number(opcaoAtual.portes || 0) });
         // A Entrega em mão não está na tabela de portes: entra sempre na lista (como no exportador das Plataformas).
         const regiaoEnvio = normalizarTextoEnvio(encomenda?.regiao_envio || "portugal");
-        const temEntregaMao = listaOpcoes.some(opcao => String(opcao.nome || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().includes("entrega em mao"));
-        if (!temEntregaMao && regiaoEnvio === "portugal") listaOpcoes.push({ nome: "Entrega em mão em Tomar", portes: 0 });
+        if (regiaoEnvio === "portugal") {
+            const nomeSimples = nome => String(nome || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+            ENTREGAS_MAO_ENCOMENDA.forEach(nomeEntrega => {
+                if (!listaOpcoes.some(opcao => nomeSimples(opcao.nome) === nomeSimples(nomeEntrega))) {
+                    listaOpcoes.push({ nome: nomeEntrega, portes: 0 });
+                }
+            });
+        }
         // Ordem: Entrega em mão, InPost e depois CTT (dentro de cada grupo, do mais barato para o mais caro).
         const grupoEnvioTxt = nome => {
             const n = String(nome || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -1958,7 +1968,7 @@ window.AdminEncomendaVista = (function () {
 
     function envioEntregaMaoExportacao(encomenda) {
         const metodoId = normalizarTextoEnvio(encomenda?.metodo_envio).replace(/\s+/g, "_");
-        if (metodoId === "entrega_tomar") return true;
+        if (IDS_ENTREGA_MAO_ENCOMENDA.has(metodoId)) return true;
         const nome = normalizarTextoEnvio(encomenda?.metodo_envio_nome);
         return nome.includes("entrega em mao") || nome.includes("entrega em mão");
     }
@@ -1975,7 +1985,7 @@ window.AdminEncomendaVista = (function () {
         ].join("\t")));
         linhas.push("", `Subtotal:\t${formatarEuroExportacao(subtotal)} €`);
         if (envioEntregaMaoExportacao(encomenda)) {
-            linhas.push(`${String(encomenda?.metodo_envio_nome || "").trim() || "Entrega em mão em Tomar"}:\t${formatarEuroExportacao(portes)} €`);
+            linhas.push(`${String(encomenda?.metodo_envio_nome || "").trim() || "Entrega em mão"}:\t${formatarEuroExportacao(portes)} €`);
         } else {
             const envio = String(encomenda?.metodo_envio_nome || encomenda?.metodo_envio || "").trim();
             linhas.push(`Portes de envio${envio ? ` (${envio})` : ""}:\t${formatarEuroExportacao(portes)} €`);

@@ -187,7 +187,7 @@ function montarTabelaPortesDeLinhas(linhas: LinhaPortesDb[]) {
 
   for (const linha of linhas) {
     if (!linha || linha.ativo === false) continue;
-    if (String(linha.metodo_id || "") === "entrega_tomar") continue;
+    if (IDS_ENTREGA_MAO.has(String(linha.metodo_id || ""))) continue;
     const zona = String(linha.zona || "");
     if (!tabela[zona]) continue;
     const pesoNum = Number(linha.peso_ate_g);
@@ -239,15 +239,20 @@ async function carregarTabelaPortesRemota(adminClient: ReturnType<typeof createC
   TABELA_PORTES_POR_PESO = montada || TABELA_PORTES_FALLBACK;
 }
 
-const OPCAO_ENTREGA_MAO_TOMAR: OpcaoEnvio = { id: "entrega_tomar", nome: "Entrega em m\u00e3o em Tomar", valor: 0 };
+// Entregas em mão (só Portugal, sem portes).
+const OPCOES_ENTREGA_MAO: OpcaoEnvio[] = [
+  { id: "entrega_tomar", nome: "Entrega em mão em Tomar", valor: 0 },
+  { id: "entrega_samora", nome: "Entrega em mão em Samora Correia", valor: 0 },
+];
+const IDS_ENTREGA_MAO = new Set(OPCOES_ENTREGA_MAO.map((opcao) => opcao.id));
 
 function obterOpcoesEnvio(regiao: string, pesoTotal: number) {
   if (pesoTotal <= 0) return [];
   const zonaEnvio = obterZonaPortesPorPais(regiao);
   const tabela = TABELA_PORTES_POR_PESO[zonaEnvio] || TABELA_PORTES_POR_PESO.portugal;
   const escalao = tabela.find((linha) => pesoTotal <= linha.ate) || tabela[tabela.length - 1];
-  const opcoes = escalao.opcoes.filter((opcao) => opcao.id !== OPCAO_ENTREGA_MAO_TOMAR.id);
-  if (zonaEnvio === "portugal") return [...opcoes, { ...OPCAO_ENTREGA_MAO_TOMAR }];
+  const opcoes = escalao.opcoes.filter((opcao) => !IDS_ENTREGA_MAO.has(opcao.id));
+  if (zonaEnvio === "portugal") return [...opcoes, ...OPCOES_ENTREGA_MAO.map((opcao) => ({ ...opcao }))];
   return opcoes;
 }
 
@@ -265,7 +270,7 @@ function valorPortesComIva(valorBase: number) {
 }
 
 function formatarEuroTexto(valor: number) {
-  return Number(valor || 0).toFixed(2).replace(".", ",") + " \u20ac";
+  return Number(valor || 0).toFixed(2).replace(".", ",") + " €";
 }
 
 function formatarProdutoCliente(item: {
@@ -565,3 +570,4 @@ Deno.serve(async (req) => {
     });
   }
 });
+

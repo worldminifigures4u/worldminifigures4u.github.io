@@ -175,7 +175,7 @@ async function carregarPortesAdmin() {
     }
 
     portesLinhas = (data || [])
-        .filter((linha) => String(linha.metodo_id || '') !== 'entrega_tomar')
+        .filter((linha) => !['entrega_tomar', 'entrega_samora'].includes(String(linha.metodo_id || '')))
         .map((linha) => ({
             ...linha,
             preco: Math.round(Number(linha.preco || 0) * 100) / 100,

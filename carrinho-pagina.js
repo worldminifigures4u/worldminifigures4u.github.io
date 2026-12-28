@@ -19,7 +19,7 @@
             return garantirTabelaPortesCarregada();
         }
         if (!promessaPortes) {
-            promessaPortes = carregarScript('app-portes.js?v=20261025-inpost-seguimento')
+            promessaPortes = carregarScript('app-portes.js?v=20261228-entrega-samora')
                 .then(() => typeof garantirTabelaPortesCarregada === 'function'
                     ? garantirTabelaPortesCarregada()
                     : undefined);
@@ -35,7 +35,7 @@
         }
         if (!promessaEnvio) {
             promessaEnvio = garantirAppPortes()
-                .then(() => carregarScript('carrinho-envio.js?v=20261025-com-seguimento'));
+                .then(() => carregarScript('carrinho-envio.js?v=20261228-entrega-samora'));
         }
         return promessaEnvio;
     }

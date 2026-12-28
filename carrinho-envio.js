@@ -14,14 +14,19 @@ function obterEscalaoEnvio(paisEnvio, pesoTotal) {
     return tabela.find(linha => pesoTotal <= linha.ate) || tabela[tabela.length - 1];
 }
 
-const OPCAO_ENTREGA_MAO_TOMAR = { id: 'entrega_tomar', nome: 'Entrega em m\u00e3o em Tomar', valor: 0 };
+// Entregas em mão (só Portugal, sem portes). A função criar-encomenda tem a mesma lista.
+const OPCOES_ENTREGA_MAO = [
+    { id: 'entrega_tomar', nome: 'Entrega em m\u00e3o em Tomar', valor: 0 },
+    { id: 'entrega_samora', nome: 'Entrega em m\u00e3o em Samora Correia', valor: 0 }
+];
+const IDS_ENTREGA_MAO = new Set(OPCOES_ENTREGA_MAO.map(opcao => opcao.id));
 
 function obterOpcoesEnvio(paisEnvio, pesoTotal) {
     if (pesoTotal <= 0) return [];
     const opcoes = obterEscalaoEnvio(paisEnvio, pesoTotal).opcoes
-        .filter(opcao => opcao.id !== OPCAO_ENTREGA_MAO_TOMAR.id);
+        .filter(opcao => !IDS_ENTREGA_MAO.has(opcao.id));
     if (obterZonaPortesPorPais(paisEnvio) === 'portugal') {
-        return [...opcoes, { ...OPCAO_ENTREGA_MAO_TOMAR }];
+        return [...opcoes, ...OPCOES_ENTREGA_MAO.map(opcao => ({ ...opcao }))];
     }
     return opcoes;
 }
@@ -49,7 +54,7 @@ function calcularSubtotalCarrinho() {
 }
 
 function metodoEnvioSemRastreamento(id) {
-    if (id === 'entrega_tomar') return false;
+    if (IDS_ENTREGA_MAO.has(id)) return false;
     const meta = typeof obterMetaMetodoEnvio === 'function' ? obterMetaMetodoEnvio(id) : null;
     if (meta) return meta.registado !== true;
     return METODOS_ENVIO_SEM_RASTREAMENTO.has(id);
@@ -67,7 +72,7 @@ function filtrarOpcoesEnvioCheckout(opcoes, subtotal) {
 }
 
 function metodoEnvioEmMao(id) {
-    return id === 'entrega_tomar';
+    return IDS_ENTREGA_MAO.has(id);
 }
 
 function obterAvisoMetodoEnvioSelecionado(metodoId) {
@@ -102,7 +107,7 @@ function obterRotuloOpcaoEnvio(opcao, opcoesVisiveis) {
         || opcao.id;
 
     if (metodoEnvioEmMao(opcao.id)) {
-        return { nome: nome || 'Entrega em mão em Tomar', preco };
+        return { nome: nome || 'Entrega em mão', preco };
     }
     if (registado) {
         return { nome, preco, badge: recomendado ? 'Recomendado' : '' };
