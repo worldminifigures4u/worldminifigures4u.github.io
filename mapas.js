@@ -264,9 +264,16 @@ function vendasProdutoMapa(produto, chave) {
 
 async function carregarVendasProdutosMapa() {
     try {
-        const { data, error } = await mapasClient.rpc("vendas_produtos_admin");
-        if (error) throw error;
-        mapasVendasPorProduto = new Map((data || []).map((linha) => [
+        // O Supabase devolve no máximo 1000 linhas de cada vez: lê em blocos até chegarem todas.
+        const data = [];
+        for (let inicio = 0; inicio < 20000; inicio += 1000) {
+            const resposta = await mapasClient.rpc("vendas_produtos_admin").range(inicio, inicio + 999);
+            if (resposta.error) throw resposta.error;
+            const bloco = resposta.data || [];
+            data.push(...bloco);
+            if (bloco.length < 1000) break;
+        }
+        mapasVendasPorProduto = new Map(data.map((linha) => [
             String(linha.produto_id),
             { vendas_3m: Number(linha.vendas_3m || 0), vendas_total: Number(linha.vendas_total || 0) }
         ]));
