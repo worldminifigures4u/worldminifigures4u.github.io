@@ -3926,8 +3926,13 @@ window.AdminEncomendaVista = (function () {
         }
     }
 
+    // Produtos já lidos por inteiro (fotos, tema, referência e observações) pela RPC rápida:
+    // um campo vazio nesses é mesmo vazio, não vale a pena descarregar o catálogo inteiro à procura dele.
+    const idsProdutosLidosCompletos = new Set();
+
     async function carregarMetadadosProdutosAdminCompletos(itens) {
-        const lista = Array.isArray(itens) ? itens : [];
+        const lista = (Array.isArray(itens) ? itens : [])
+            .filter(item => !idsProdutosLidosCompletos.has(String(item.id_produto || item.id || "")));
         if (!lista.some(item => {
             const id = String(item.id_produto || item.id || "");
             const sku = String(item.sku || "").toUpperCase();
@@ -3994,7 +3999,10 @@ window.AdminEncomendaVista = (function () {
 
                 if (!respostaAdmin.error) {
                     const produtos = Array.isArray(respostaAdmin.data) ? respostaAdmin.data : [];
-                    produtos.forEach(aplicarMetadadosProdutoEncomenda);
+                    produtos.forEach(produto => {
+                        aplicarMetadadosProdutoEncomenda(produto);
+                        if (produto?.id != null) idsProdutosLidosCompletos.add(String(produto.id));
+                    });
                 }
             }
             await carregarMetadadosProdutosLojaPorIds(ids);
@@ -4008,6 +4016,7 @@ window.AdminEncomendaVista = (function () {
     }
 
     function limparCacheImagens() {
+        idsProdutosLidosCompletos.clear();
         imagensProdutos = new Map();
         imagensProdutosPorSku = new Map();
         imagensProdutosPorReferencia = new Map();
