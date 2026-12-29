@@ -3448,8 +3448,28 @@ function criarSecaoEdicaoMapa(titulo, classe = "") {
     return secao;
 }
 
+// Produtos do tema "Acessórios" (bases, placas...) não são figuras: não contam no total de unidades nem no Alvo.
+var fornecedorIndiceProdutosCache = { lista: null, mapa: new Map() };
+function produtoAtualPorIdFornecedor(id) {
+    const lista = Array.isArray(fornecedorProdutos) ? fornecedorProdutos : [];
+    if (fornecedorIndiceProdutosCache.lista !== lista || fornecedorIndiceProdutosCache.tamanho !== lista.length) {
+        fornecedorIndiceProdutosCache = { lista, tamanho: lista.length, mapa: new Map(lista.map(p => [String(p.id), p])) };
+    }
+    return fornecedorIndiceProdutosCache.mapa.get(String(id));
+}
+
+function produtoContaComoFiguraFornecedor(produtoOuId) {
+    const id = String(typeof produtoOuId === "object" ? produtoOuId?.id : produtoOuId);
+    const atual = produtoAtualPorIdFornecedor(id);
+    const tema = String((atual || (typeof produtoOuId === "object" ? produtoOuId : null))?.tema || "")
+        .normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+    return tema !== "acessorios";
+}
+
 function obterTotalUnidadesEncomendaFornecedor() {
-    return fornecedorSelecao.reduce((soma, item) => soma + Math.max(0, Number(item.quantidade || 0)), 0);
+    return fornecedorSelecao
+        .filter(item => produtoContaComoFiguraFornecedor(item))
+        .reduce((soma, item) => soma + Math.max(0, Number(item.quantidade || 0)), 0);
 }
 
 function obterTextoTotalFigurasEncomendaFornecedor() {
@@ -3549,7 +3569,7 @@ function aplicarSugestoesFornecedor(meses, substituir, minimo = MINIMO_SUGERIR_F
     // Unidades que ficam como estao (escritas a mao e nao substituidas).
     const idsSugeridos = new Set(sugestoes.map(item => String(item.produto.id)));
     const existentes = fornecedorSelecao
-        .filter(item => !idsSugeridos.has(String(item.id)))
+        .filter(item => !idsSugeridos.has(String(item.id)) && produtoContaComoFiguraFornecedor(item))
         .reduce((soma, item) => soma + Math.max(0, Number(item.quantidade || 0)), 0);
     let avisoAlvo = "";
 
@@ -3558,6 +3578,8 @@ function aplicarSugestoesFornecedor(meses, substituir, minimo = MINIMO_SUGERIR_F
         const ordenadas = sugestoes.slice().sort((a, b) => b.vendas - a.vendas || b.necessario - a.necessario);
         const escolhidas = [];
         ordenadas.forEach(item => {
+            // Acessórios (bases...) entram com a quantidade calculada e não gastam unidades do alvo.
+            if (!produtoContaComoFiguraFornecedor(item.produto)) { escolhidas.push(item); return; }
             if (restante <= 0) return;
             let quantidade = Math.min(item.necessario, restante);
             if (item.embalagem > 1) quantidade = Math.floor(quantidade / item.embalagem) * item.embalagem;
@@ -3567,7 +3589,9 @@ function aplicarSugestoesFornecedor(meses, substituir, minimo = MINIMO_SUGERIR_F
             restante -= quantidade;
         });
         sugestoes = escolhidas;
-        const totalFinal = existentes + sugestoes.reduce((soma, item) => soma + item.necessario, 0);
+        const totalFinal = existentes + sugestoes
+            .filter(item => produtoContaComoFiguraFornecedor(item.produto))
+            .reduce((soma, item) => soma + item.necessario, 0);
         if (totalFinal < alvo) avisoAlvo = ` Faltam ${alvo - totalFinal} un. para o alvo de ${alvo}.`;
     }
 
@@ -4015,7 +4039,9 @@ function renderizarResultadosFornecedorTabelaEncomenda(caixa, resultados) {
     tabela.dataset.colunaAtiva = fornecedorMapaOrdenacao.coluna || "";
 
     const idsVista = resultados.map(({ produto }) => produto.id);
-    const totalQtdVista = idsVista.reduce((soma, id) => soma + Math.max(0, obterQuantidadeSelecionadaFornecedor(id)), 0);
+    const totalQtdVista = idsVista
+        .filter(id => produtoContaComoFiguraFornecedor(id))
+        .reduce((soma, id) => soma + Math.max(0, obterQuantidadeSelecionadaFornecedor(id)), 0);
     tabela.appendChild(criarTheadTabelaEncomendaFornecedor(totalQtdVista));
 
     const tbody = document.createElement("tbody");
