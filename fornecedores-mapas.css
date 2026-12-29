@@ -6980,3 +6980,20 @@ body #mapas-produto-modal .mapas-produto-secao-precos {
         grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     }
 }
+
+/* Mapas: colunas de vendas (3 meses e total), como a coluna "3 meses" das Compras */
+.mapas-col-vendas-mapa {
+    text-align: center;
+    white-space: nowrap;
+}
+
+td.mapas-col-vendas-mapa {
+    color: #39d353;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+td.mapas-col-vendas-mapa.sem-vendas {
+    color: #888;
+    font-weight: 600;
+}

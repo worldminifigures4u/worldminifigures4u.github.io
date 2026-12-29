@@ -13,8 +13,14 @@ const MAPAS_COLUNAS = [
     { chave: "ativo", rotulo: "ativo", classe: "mapas-col-ativo", largura: 70 },
     { chave: "arquivado", rotulo: "arq.", classe: "mapas-col-arquivado", titulo: "arquivado", largura: 70 },
     { chave: "novidade", rotulo: "nov.", classe: "mapas-col-novidade", titulo: "novidade", largura: 70 },
-    { chave: "peso", rotulo: "peso", classe: "mapas-col-peso", numero: true, largura: 70 }
+    { chave: "peso", rotulo: "peso", classe: "mapas-col-peso", numero: true, largura: 70 },
+    { chave: "vendas_3m", rotulo: "3 meses", classe: "mapas-col-vendas-mapa", titulo: "unidades vendidas nos últimos 3 meses", numero: true, largura: 84 },
+    { chave: "vendas_total", rotulo: "vendas", classe: "mapas-col-vendas-mapa", titulo: "total de unidades vendidas", numero: true, largura: 80 }
 ];
+const MAPAS_COLUNAS_VENDAS = ["vendas_3m", "vendas_total"];
+const MAPAS_COLUNAS_VENDAS_STORAGE = "fp-mapas-colunas-vendas-mostradas";
+// Unidades vendidas por produto (id -> { vendas_3m, vendas_total }), sem canceladas nem devolvidas.
+var mapasVendasPorProduto = new Map();
 
 const MAPAS_COLUNAS_STORAGE = "fp-mapas-colunas-visiveis";
 
@@ -242,6 +248,32 @@ function carregarPreferenciasColunasMapa() {
     }
     // Nome fica sempre visível
     mapasColunasVisiveis.add("nome");
+    // Colunas de vendas novas: aparecem uma vez para quem já tinha colunas escolhidas (depois mandam as escolhas).
+    try {
+        if (!localStorage.getItem(MAPAS_COLUNAS_VENDAS_STORAGE)) {
+            MAPAS_COLUNAS_VENDAS.forEach((chave) => mapasColunasVisiveis.add(chave));
+            localStorage.setItem(MAPAS_COLUNAS_VENDAS_STORAGE, "1");
+            localStorage.setItem(MAPAS_COLUNAS_STORAGE, JSON.stringify([...mapasColunasVisiveis]));
+        }
+    } catch (_erro) { /* sem armazenamento */ }
+}
+
+function vendasProdutoMapa(produto, chave) {
+    return Number(mapasVendasPorProduto.get(String(produto?.id))?.[chave] || 0);
+}
+
+async function carregarVendasProdutosMapa() {
+    try {
+        const { data, error } = await mapasClient.rpc("vendas_produtos_admin");
+        if (error) throw error;
+        mapasVendasPorProduto = new Map((data || []).map((linha) => [
+            String(linha.produto_id),
+            { vendas_3m: Number(linha.vendas_3m || 0), vendas_total: Number(linha.vendas_total || 0) }
+        ]));
+    } catch (erro) {
+        console.warn("Vendas por produto indisponíveis.", erro);
+        mapasVendasPorProduto = new Map();
+    }
 }
 
 function guardarPreferenciasColunasMapa() {
@@ -389,6 +421,7 @@ function produtoPassaFiltroBooleanoMapa(produto, campo, filtro) {
 
 function valorOrdenacaoMapa(produto, coluna) {
     if (coluna === "preco" || coluna === "preco_compra" || coluna === "stock" || coluna === "peso") return Number(produto[coluna] || 0);
+    if (MAPAS_COLUNAS_VENDAS.includes(coluna)) return vendasProdutoMapa(produto, coluna);
     if (coluna === "ativo") return produto.ativo !== false ? 1 : 0;
     if (coluna === "arquivado" || coluna === "descontinuado" || coluna === "novidade") return valorBooleanoMapa(produto[coluna]) ? 1 : 0;
     return String(produto[coluna] || "");
@@ -618,6 +651,7 @@ function criarMiniaturaProdutoMapa(produto) {
 
 function valorCelulaMapa(produto, coluna) {
     if (coluna.chave === "preco" || coluna.chave === "preco_compra") return formatarEuroMapa(produto[coluna.chave]);
+    if (MAPAS_COLUNAS_VENDAS.includes(coluna.chave)) return vendasProdutoMapa(produto, coluna.chave);
     if (coluna.chave === "ativo") return produto.ativo !== false ? "sim" : "";
     if (coluna.chave === "arquivado" || coluna.chave === "descontinuado" || coluna.chave === "novidade") return textoBooleanoMapa(produto[coluna.chave]);
     if (coluna.chave === "lego") return textoLegoMapa(produto.lego);
@@ -655,6 +689,7 @@ function criarLinhaProdutoMapa(produto) {
             }
         }
         if (coluna.chave === "stock" && Number(produto.stock || 0) <= 0) td.classList.add("sem-stock");
+        if (MAPAS_COLUNAS_VENDAS.includes(coluna.chave) && vendasProdutoMapa(produto, coluna.chave) <= 0) td.classList.add("sem-vendas");
         tr.appendChild(td);
     });
     return tr;
@@ -904,6 +939,7 @@ function copiarListaMapaVisivel() {
 }
 
 async function carregarProdutosMapa() {
+    const promessaVendas = carregarVendasProdutosMapa();
     const tamanhoPagina = 500;
     let produtos = [];
     let inicio = 0;
@@ -937,6 +973,7 @@ async function carregarProdutosMapa() {
         }
     }
     mapasProdutos = produtos.map(normalizarProdutoMapa);
+    await promessaVendas;
     sincronizarEstadoImportacaoMapa();
 }
 
