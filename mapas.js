@@ -258,11 +258,14 @@ function carregarPreferenciasColunasMapa() {
     } catch (_erro) { /* sem armazenamento */ }
 }
 
+var mapasVendasCarregadas = false;
+
 function vendasProdutoMapa(produto, chave) {
     return Number(mapasVendasPorProduto.get(String(produto?.id))?.[chave] || 0);
 }
 
-async function carregarVendasProdutosMapa() {
+// Se falhar (base de dados lenta, sessão ainda a arrancar...), tenta outra vez sozinho e redesenha a tabela.
+async function carregarVendasProdutosMapa(tentativa = 1) {
     try {
         // O Supabase devolve no máximo 1000 linhas de cada vez: lê em blocos até chegarem todas.
         const data = [];
@@ -277,9 +280,14 @@ async function carregarVendasProdutosMapa() {
             String(linha.produto_id),
             { vendas_3m: Number(linha.vendas_3m || 0), vendas_total: Number(linha.vendas_total || 0) }
         ]));
+        const primeiraVez = !mapasVendasCarregadas;
+        mapasVendasCarregadas = true;
+        if (primeiraVez && tentativa > 1 && typeof atualizarResultadosMapa === "function") atualizarResultadosMapa();
     } catch (erro) {
-        console.warn("Vendas por produto indisponíveis.", erro);
-        mapasVendasPorProduto = new Map();
+        console.warn(`Vendas por produto indisponíveis (tentativa ${tentativa}).`, erro);
+        if (tentativa < 5) {
+            window.setTimeout(() => carregarVendasProdutosMapa(tentativa + 1), 1500 * tentativa);
+        }
     }
 }
 
@@ -428,7 +436,7 @@ function produtoPassaFiltroBooleanoMapa(produto, campo, filtro) {
 
 function valorOrdenacaoMapa(produto, coluna) {
     if (coluna === "preco" || coluna === "preco_compra" || coluna === "stock" || coluna === "peso") return Number(produto[coluna] || 0);
-    if (MAPAS_COLUNAS_VENDAS.includes(coluna)) return vendasProdutoMapa(produto, coluna);
+    if (MAPAS_COLUNAS_VENDAS.includes(coluna)) return mapasVendasCarregadas ? vendasProdutoMapa(produto, coluna) : -1;
     if (coluna === "ativo") return produto.ativo !== false ? 1 : 0;
     if (coluna === "arquivado" || coluna === "descontinuado" || coluna === "novidade") return valorBooleanoMapa(produto[coluna]) ? 1 : 0;
     return String(produto[coluna] || "");
@@ -658,7 +666,7 @@ function criarMiniaturaProdutoMapa(produto) {
 
 function valorCelulaMapa(produto, coluna) {
     if (coluna.chave === "preco" || coluna.chave === "preco_compra") return formatarEuroMapa(produto[coluna.chave]);
-    if (MAPAS_COLUNAS_VENDAS.includes(coluna.chave)) return vendasProdutoMapa(produto, coluna.chave);
+    if (MAPAS_COLUNAS_VENDAS.includes(coluna.chave)) return mapasVendasCarregadas ? vendasProdutoMapa(produto, coluna.chave) : "—";
     if (coluna.chave === "ativo") return produto.ativo !== false ? "sim" : "";
     if (coluna.chave === "arquivado" || coluna.chave === "descontinuado" || coluna.chave === "novidade") return textoBooleanoMapa(produto[coluna.chave]);
     if (coluna.chave === "lego") return textoLegoMapa(produto.lego);
@@ -696,7 +704,7 @@ function criarLinhaProdutoMapa(produto) {
             }
         }
         if (coluna.chave === "stock" && Number(produto.stock || 0) <= 0) td.classList.add("sem-stock");
-        if (MAPAS_COLUNAS_VENDAS.includes(coluna.chave) && vendasProdutoMapa(produto, coluna.chave) <= 0) td.classList.add("sem-vendas");
+        if (MAPAS_COLUNAS_VENDAS.includes(coluna.chave) && (!mapasVendasCarregadas || vendasProdutoMapa(produto, coluna.chave) <= 0)) td.classList.add("sem-vendas");
         tr.appendChild(td);
     });
     return tr;
