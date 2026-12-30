@@ -6997,3 +6997,25 @@ td.mapas-col-vendas-mapa.sem-vendas {
     color: #888;
     font-weight: 600;
 }
+
+/* Compras: coluna "Último OS" (data da última marcação OS no fornecedor de "Encomendar a") */
+.pagina-fornecedores-unificada .fornecedor-resultados .fornecedor-tabela-encomenda .mapas-col-ultimo-os {
+    width: 1%;
+    white-space: nowrap;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+
+.pagina-fornecedores-unificada .fornecedor-resultados .fornecedor-tabela-encomenda td.mapas-col-ultimo-os {
+    color: #ff9f43;
+    font-weight: 700;
+}
+
+.pagina-fornecedores-unificada .fornecedor-resultados .fornecedor-tabela-encomenda td.mapas-col-ultimo-os.sem-ultimo-os {
+    color: #777;
+    font-weight: 500;
+}
+
+.fornecedor-tabela-encomenda[data-coluna-ativa="ultimo_os"] td.mapas-col-ultimo-os {
+    box-shadow: inset 1px 0 0 rgba(255, 196, 0, .5), inset -1px 0 0 rgba(255, 196, 0, .5);
+}

@@ -2705,6 +2705,7 @@ function obterValorOrdenacaoFornecedor(item, coluna) {
     if (coluna === "pendente") return obterPendentesProdutoFornecedor(produto);
     if (coluna === "previsto") return Number(produto.stock || 0) + obterPendentesProdutoFornecedor(produto);
     if (coluna === "vendas_3m") return Number(item.vendas_3m ?? obterVendasRecentesProdutoFornecedor(produto));
+    if (coluna === "ultimo_os") return obterUltimoOsProdutoFornecedor(produto, fornecedorAtualUltimoOs())?.getTime() || 0;
     if (coluna === "qtd") {
         const selecionado = fornecedorSelecao.find(sel => String(sel.id) === String(produto.id));
         return Number(selecionado?.quantidade || 0);
@@ -2734,7 +2735,7 @@ function compararProdutosFornecedor(a, b, ordenacao) {
     if (coluna === "stock") {
         return compararProdutosPorColunaFornecedor(a, b, "stock", direcao);
     }
-    if (["nome", "sku", "ref", "top", "pendente", "previsto", "qtd", "vendas_3m"].includes(coluna)) {
+    if (["nome", "sku", "ref", "top", "pendente", "previsto", "qtd", "vendas_3m", "ultimo_os"].includes(coluna)) {
         return compararProdutosPorColunaFornecedor(a, b, coluna, direcao);
     }
 
@@ -3924,7 +3925,7 @@ function sincronizarLargurasColunasTabelaEncomendaFornecedor() {
         const linhas = [...corpo.querySelectorAll("tbody tr")];
         if (!ths.length || !linhas.length) return;
 
-        const minimos = [58, 88, 68, 42, 52, 56, 56];
+        const minimos = [58, 88, 68, 42, 52, 56, 56, 84];
         const larguras = ths.map((_, indice) => minimos[indice] || 0);
 
         linhas.forEach((linha) => {
@@ -3974,6 +3975,7 @@ function criarTheadTabelaEncomendaFornecedor(totalQtdVista = 0) {
         ["Prev.", "mapas-col-previsto", "previsto"],
         ["Qtd", "mapas-col-qtd", "qtd"],
         ["3 meses", "mapas-col-vendas-3m", "vendas_3m"],
+        ["Último OS", "mapas-col-ultimo-os", "ultimo_os"],
     ].forEach(([texto, classe, coluna]) => {
         const th = document.createElement("th");
         th.className = `${classe} mapas-th-ordenavel`;
@@ -4012,6 +4014,28 @@ function criarTheadTabelaEncomendaFornecedor(totalQtdVista = 0) {
     });
     thead.appendChild(cabecalho);
     return thead;
+}
+
+// Data mais recente em que a figura foi marcada OS no fornecedor indicado (histórico + datas + "desde" se ainda está OS).
+function obterUltimoOsProdutoFornecedor(produto, fornecedor) {
+    const dados = produto?.fornecedores?.[fornecedor];
+    if (!dados || typeof dados !== "object") return null;
+    const datas = [];
+    (Array.isArray(dados.historico) ? dados.historico : []).forEach((entrada) => {
+        if (/(^|_)os$/i.test(String(entrada?.tipo || "").trim()) && entrada?.data) datas.push(entrada.data);
+    });
+    if (!datas.length && Array.isArray(dados.datas)) datas.push(...dados.datas);
+    if (String(dados.estado || "").trim().toUpperCase() === "OS" && dados.desde) datas.push(dados.desde);
+    let maisRecente = null;
+    datas.forEach((valor) => {
+        const data = new Date(valor);
+        if (!Number.isNaN(data.getTime()) && (!maisRecente || data > maisRecente)) maisRecente = data;
+    });
+    return maisRecente;
+}
+
+function fornecedorAtualUltimoOs() {
+    try { return obterControlosResultadosFornecedor().fornecedor || ""; } catch (_erro) { return ""; }
 }
 
 function renderizarResultadosFornecedorTabelaEncomenda(caixa, resultados) {
@@ -4133,6 +4157,17 @@ function renderizarResultadosFornecedorTabelaEncomenda(caixa, resultados) {
         const vendasCelula = criarCelulaMapaFornecedor(vendasRecentes, `mapas-col-vendas-3m ${vendasRecentes > 0 ? "com-vendas-recentes" : ""}`);
         vendasCelula.title = "Unidades vendidas nos ultimos 3 meses";
         linha.appendChild(vendasCelula);
+
+        const fornecedorOs = fornecedorAtualUltimoOs();
+        const ultimoOs = obterUltimoOsProdutoFornecedor(atual, fornecedorOs);
+        const ultimoOsCelula = criarCelulaMapaFornecedor(
+            ultimoOs ? ultimoOs.toLocaleDateString("pt-PT", { day: "2-digit", month: "2-digit", year: "2-digit" }) : "—",
+            `mapas-col-ultimo-os ${ultimoOs ? "" : "sem-ultimo-os"}`
+        );
+        ultimoOsCelula.title = ultimoOs
+            ? `Última vez marcada OS em ${fornecedorOs}: ${ultimoOs.toLocaleDateString("pt-PT")}`
+            : `Nunca marcada OS em ${fornecedorOs}`;
+        linha.appendChild(ultimoOsCelula);
 
         tbody.appendChild(linha);
     });
