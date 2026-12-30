@@ -2492,6 +2492,28 @@ function marcarWallapopPorRegistar() {
     atualizarBotaoRegistoPlataforma();
 }
 
+// Depois de gravar: figuras da encomenda que ficaram com stock 0 ou negativo (lido do catálogo já recarregado).
+function textoAvisoStockAposRegistoPlataforma(itens) {
+    const stockPorId = new Map((Array.isArray(wallapopProdutos) ? wallapopProdutos : [])
+        .filter(produto => produto && Object.prototype.hasOwnProperty.call(produto, 'stock'))
+        .map(produto => [String(produto.id), { nome: produto.nome, stock: Number(produto.stock || 0) }]));
+    const vistos = new Set();
+    const zero = [];
+    const negativos = [];
+    (Array.isArray(itens) ? itens : []).forEach(item => {
+        const id = String(item?.id_produto ?? item?.id ?? '');
+        if (!id || vistos.has(id) || !stockPorId.has(id)) return;
+        vistos.add(id);
+        const { nome, stock } = stockPorId.get(id);
+        if (stock === 0) zero.push(nome || item.nome);
+        else if (stock < 0) negativos.push(`${nome || item.nome} (${stock})`);
+    });
+    const partes = [];
+    if (zero.length) partes.push(`Stock 0 – ${zero.join(', ')}`);
+    if (negativos.length) partes.push(`Stock negativo – ${negativos.join(', ')}`);
+    return partes.length ? `Automação: ${partes.join(' · ')}` : '';
+}
+
 function definirStatusWallapop(texto, erro = false) {
     const elemento = document.getElementById('wallapop-status');
     elemento.textContent = texto || '';
@@ -4653,6 +4675,11 @@ async function registarEncomendaWallapop() {
         renderizarResultadosWallapop();
         renderizarSelecionadosWallapop();
         renderizarFolhaWallapop();
+        const avisoStockRegisto = textoAvisoStockAposRegistoPlataforma(encomendaPlataformaParaFicheiros?.itens);
+        if (avisoStockRegisto) {
+            // Fica no ecrã até ser fechado (aviso vermelho), para não passar despercebido.
+            definirStatusWallapop(`Encomenda ${codigo} gravada. ${avisoStockRegisto}`, true);
+        }
         if (window.history?.replaceState) {
             const url = new URL(window.location.href);
             if (url.searchParams.has('editar')) {
