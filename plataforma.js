@@ -4680,6 +4680,31 @@ async function registarEncomendaWallapop() {
             // Fica no ecrã até ser fechado (aviso vermelho), para não passar despercebido.
             definirStatusWallapop(`Encomenda ${codigo} gravada. ${avisoStockRegisto}`, true);
         }
+        if (encomendaId) {
+            // Também fica nas notas da encomenda (substitui a linha "Automação: Stock" de uma gravação anterior).
+            try {
+                const { data: notasAtuais, error: erroNotas } = await wallapopClient
+                    .from('encomendas')
+                    .select('notas_internas')
+                    .eq('id', encomendaId)
+                    .single();
+                if (erroNotas) throw erroNotas;
+                const antes = String(notasAtuais?.notas_internas || '');
+                const linhas = antes.split('\n').filter(linha => !/^\s*Automação: Stock/i.test(linha));
+                while (linhas.length && !linhas[linhas.length - 1].trim()) linhas.pop();
+                if (avisoStockRegisto) linhas.push(avisoStockRegisto);
+                const depois = linhas.join('\n');
+                if (depois !== antes) {
+                    const { error: erroGravarNotas } = await wallapopClient
+                        .from('encomendas')
+                        .update({ notas_internas: depois || null })
+                        .eq('id', encomendaId);
+                    if (erroGravarNotas) throw erroGravarNotas;
+                }
+            } catch (erroNotasStock) {
+                console.error('Não foi possível gravar o aviso de stock nas notas da encomenda:', erroNotasStock);
+            }
+        }
         if (window.history?.replaceState) {
             const url = new URL(window.location.href);
             if (url.searchParams.has('editar')) {
