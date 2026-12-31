@@ -3394,6 +3394,14 @@ window.AdminEncomendaVista = (function () {
             cabecalho.classList.add("admin-encomenda-cabecalho-fixo");
         }
 
+        const setasPrioridade = !modoModal && estadoNormalizado(encomenda.estado) === "Pago" && typeof hooks.setasPrioridade === "function"
+            ? hooks.setasPrioridade(encomenda)
+            : null;
+        if (setasPrioridade) {
+            card.classList.add("com-setas-prioridade");
+            cabecalho.appendChild(criarSetasPrioridade(encomenda, setasPrioridade));
+        }
+
         const linha = criarElemento("div", "admin-encomenda-linha");
         linha.append(
             criarElemento("strong", "admin-encomenda-codigo", encomenda.codigo_encomenda || `#${encomenda.id}`),
@@ -3455,8 +3463,6 @@ window.AdminEncomendaVista = (function () {
 
         if (estadoNormalizado(encomenda.estado) === "Pago") {
             const grupoPrioridade = criarElemento("span", "admin-encomenda-prioridade-com-aguarda admin-encomenda-marcas");
-            const setas = !modoModal && typeof hooks.setasPrioridade === "function" ? hooks.setasPrioridade(encomenda) : null;
-            if (setas) grupoPrioridade.append(criarSetasPrioridade(encomenda, setas));
             grupoPrioridade.append(criarCaixaIncompleta(encomenda));
             if (!modoModal && aguardaRespostaComprador(encomenda)) grupoPrioridade.append(criarSeloAguardaResposta());
             linha.appendChild(grupoPrioridade);
