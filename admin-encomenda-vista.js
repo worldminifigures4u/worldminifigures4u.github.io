@@ -2592,6 +2592,47 @@ window.AdminEncomendaVista = (function () {
         }
     }
 
+    // "Incompleta": encomenda já em preparação mas à espera de alguma figura (ex.: num caixote a chegar).
+    async function atualizarIncompleta(encomenda, incompleta, checkbox) {
+        checkbox.disabled = true;
+        hooks.definirStatus("A gravar...");
+        try {
+            const { data, error } = await obterClient().rpc("atualizar_incompleta_encomenda_admin", {
+                p_encomenda_id: String(encomenda.id),
+                p_incompleta: incompleta
+            });
+            if (error || data?.sucesso === false) {
+                throw error || new Error(data?.erro || "Não foi possível gravar.");
+            }
+            encomenda.incompleta = incompleta;
+            sincronizarEncomendaNaLista(encomenda, { incompleta });
+            atualizarListaAposAlteracaoEncomenda();
+            hooks.definirStatus(incompleta ? "Encomenda marcada como incompleta." : "Encomenda deixou de estar incompleta.");
+        } catch (error) {
+            checkbox.checked = !incompleta;
+            hooks.definirStatus("Erro ao gravar \"Incompleta\": " + detalheErro(error), true);
+        } finally {
+            checkbox.disabled = false;
+        }
+    }
+
+    function criarCaixaIncompleta(encomenda) {
+        const etiqueta = criarElemento("label", `admin-encomenda-incompleta${encomenda.incompleta ? " ativa" : ""}`);
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = Boolean(encomenda.incompleta);
+        checkbox.addEventListener("click", evento => evento.stopPropagation());
+        checkbox.addEventListener("keydown", evento => evento.stopPropagation());
+        checkbox.addEventListener("change", () => {
+            etiqueta.classList.toggle("ativa", checkbox.checked);
+            atualizarIncompleta(encomenda, checkbox.checked, checkbox);
+        });
+        etiqueta.addEventListener("click", evento => evento.stopPropagation());
+        etiqueta.title = "Encomenda à espera de alguma figura";
+        etiqueta.append(checkbox, criarElemento("span", "", "Incompleta"));
+        return etiqueta;
+    }
+
     function sincronizarEncomendaNaLista(encomenda, alteracoes = {}) {
         const lista = hooks.obterLista();
         const indice = lista.findIndex(item => String(item.id) === String(encomenda.id));
@@ -3318,7 +3359,7 @@ window.AdminEncomendaVista = (function () {
         const ocultarCliente = opcoes.ocultarCliente === true;
         const card = criarElemento(
             "article",
-            `admin-encomenda-card${encomenda.prioritaria ? " prioritaria" : ""}${modoModal ? " admin-encomenda-card-modal" : ""}`
+            `admin-encomenda-card${encomenda.prioritaria ? " prioritaria" : ""}${encomenda.incompleta ? " incompleta" : ""}${modoModal ? " admin-encomenda-card-modal" : ""}`
         );
         card.dataset.encomendaId = String(encomenda.id);
 
@@ -3402,13 +3443,15 @@ window.AdminEncomendaVista = (function () {
             checkbox.addEventListener("change", () => atualizarPrioridade(encomenda, checkbox.checked, checkbox));
             prioridade.addEventListener("click", evento => evento.stopPropagation());
             prioridade.append(checkbox, criarElemento("span", "", "Prioritária"));
-            if (!modoModal && aguardaRespostaComprador(encomenda)) {
-                const grupoPrioridade = criarElemento("span", "admin-encomenda-prioridade-com-aguarda");
-                grupoPrioridade.append(prioridade, criarSeloAguardaResposta());
-                linha.appendChild(grupoPrioridade);
-            } else {
-                linha.appendChild(prioridade);
-            }
+            const grupoPrioridade = criarElemento("span", "admin-encomenda-prioridade-com-aguarda");
+            grupoPrioridade.append(prioridade, criarCaixaIncompleta(encomenda));
+            if (!modoModal && aguardaRespostaComprador(encomenda)) grupoPrioridade.append(criarSeloAguardaResposta());
+            linha.appendChild(grupoPrioridade);
+        } else if (estadoNormalizado(encomenda.estado) === "Em preparação") {
+            const grupoIncompleta = criarElemento("span", "admin-encomenda-prioridade-com-aguarda");
+            grupoIncompleta.append(criarCaixaIncompleta(encomenda));
+            if (!modoModal && aguardaRespostaComprador(encomenda)) grupoIncompleta.append(criarSeloAguardaResposta());
+            linha.appendChild(grupoIncompleta);
         } else if (!modoModal && aguardaRespostaComprador(encomenda)) {
             linha.appendChild(criarSeloAguardaResposta());
         } else {
