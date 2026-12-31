@@ -932,11 +932,20 @@ function obterTermoPesquisaFiguraAdmin() {
     return String(document.getElementById('pesquisa-figura-encomendas-admin')?.value || '').trim();
 }
 
+function encomendaIncompletaAdmin(encomenda) {
+    const estado = estadoNormalizadoEncomenda(encomenda?.estado);
+    return Boolean(encomenda?.incompleta) && (estado === 'Pago' || estado === 'Em preparação');
+}
+
 function obterEncomendasFiltradasBaseAdmin() {
     const pesquisa = normalizarEncomenda(document.getElementById('pesquisa-encomendas-admin').value);
     const estado = document.getElementById('filtro-estado-encomendas-admin').value;
     return encomendasAdmin.filter(encomenda => {
-        const correspondeEstado = estado === 'todos' || estadoNormalizadoEncomenda(encomenda.estado) === estado;
+        const estadoEncomenda = estadoNormalizadoEncomenda(encomenda.estado);
+        const incompleta = encomendaIncompletaAdmin(encomenda);
+        // As incompletas saem de "Pago"/"Em preparação" e ficam no separador próprio.
+        const correspondeEstado = estado === 'todos'
+            || (estado === 'Incompletas' ? incompleta : (estadoEncomenda === estado && !incompleta));
         const texto = normalizarEncomenda([
             encomenda.codigo_encomenda,
             obterNomeTituloEncomendaAdmin(encomenda),
@@ -1355,7 +1364,7 @@ function renderizarEncomendasAdmin() {
     if (lista) lista.hidden = false;
     // Com um estado escolhido no seletor, a etiqueta do estado em cada linha é repetida: esconde-se.
     const estadoFiltro = document.getElementById('filtro-estado-encomendas-admin')?.value || 'todos';
-    lista?.classList.toggle('ocultar-estado-linha', estadoFiltro !== 'todos');
+    lista?.classList.toggle('ocultar-estado-linha', estadoFiltro !== 'todos' && estadoFiltro !== 'Incompletas');
     const filtradas = encomendasFiltradasAdmin();
     lista.replaceChildren();
     if (!filtradas.length) {
@@ -1423,8 +1432,12 @@ function atualizarResumoEncomendas() {
     const totalSemConcluidas = encomendasAdmin.filter(item => estadoNormalizadoEncomenda(item.estado) !== 'Concluído').length;
     document.getElementById('encomendas-total').textContent = totalSemConcluidas + concluidas;
     document.getElementById('encomendas-pendentes').textContent = contar('A aguardar pagamento');
-    document.getElementById('encomendas-pagas').textContent = contar('Pago');
-    document.getElementById('encomendas-preparacao').textContent = contar('Em preparação');
+    const contarCompletas = estado => encomendasAdmin
+        .filter(item => estadoNormalizadoEncomenda(item.estado) === estado && !encomendaIncompletaAdmin(item)).length;
+    document.getElementById('encomendas-pagas').textContent = contarCompletas('Pago');
+    document.getElementById('encomendas-preparacao').textContent = contarCompletas('Em preparação');
+    const incompletas = document.getElementById('encomendas-incompletas');
+    if (incompletas) incompletas.textContent = encomendasAdmin.filter(encomendaIncompletaAdmin).length;
     document.getElementById('encomendas-enviadas').textContent = contar('Enviado');
     document.getElementById('encomendas-concluidas').textContent = concluidas;
 }

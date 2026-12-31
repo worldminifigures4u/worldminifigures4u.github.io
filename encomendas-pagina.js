@@ -23,7 +23,7 @@
                 return carregarScript('paises-cliente.js?v=20261204-pais-real');
             })
             .then(function () {
-                return carregarScript('encomendas.js?v=20261231-sem-estado');
+                return carregarScript('encomendas.js?v=20261231-sep-incompletas');
             });
 
         return promessaEncomendasJs;
