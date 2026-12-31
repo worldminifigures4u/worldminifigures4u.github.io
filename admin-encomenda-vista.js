@@ -3443,12 +3443,12 @@ window.AdminEncomendaVista = (function () {
             checkbox.addEventListener("change", () => atualizarPrioridade(encomenda, checkbox.checked, checkbox));
             prioridade.addEventListener("click", evento => evento.stopPropagation());
             prioridade.append(checkbox, criarElemento("span", "", "Prioritária"));
-            const grupoPrioridade = criarElemento("span", "admin-encomenda-prioridade-com-aguarda");
+            const grupoPrioridade = criarElemento("span", "admin-encomenda-prioridade-com-aguarda admin-encomenda-marcas");
             grupoPrioridade.append(prioridade, criarCaixaIncompleta(encomenda));
             if (!modoModal && aguardaRespostaComprador(encomenda)) grupoPrioridade.append(criarSeloAguardaResposta());
             linha.appendChild(grupoPrioridade);
         } else if (estadoNormalizado(encomenda.estado) === "Em preparação") {
-            const grupoIncompleta = criarElemento("span", "admin-encomenda-prioridade-com-aguarda");
+            const grupoIncompleta = criarElemento("span", "admin-encomenda-prioridade-com-aguarda admin-encomenda-marcas");
             grupoIncompleta.append(criarCaixaIncompleta(encomenda));
             if (!modoModal && aguardaRespostaComprador(encomenda)) grupoIncompleta.append(criarSeloAguardaResposta());
             linha.appendChild(grupoIncompleta);
