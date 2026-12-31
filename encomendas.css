@@ -2838,3 +2838,24 @@ html.admin-light-mode .admin-encomenda-seta-prioridade{
     border-color:#ccc;
     color:#b45309;
 }
+
+/* Estado escolhido no seletor: sem etiqueta de estado na linha; marcas (stock / Incompleta) lado a lado */
+#lista-encomendas-admin.ocultar-estado-linha .admin-encomenda-linha .estado-encomenda{
+    display:none;
+}
+#lista-encomendas-admin.ocultar-estado-linha .admin-encomenda-linha{
+    grid-template-columns:68px 118px 78px minmax(90px, 1fr) 76px 68px 240px 92px;
+}
+#lista-encomendas-admin.ocultar-estado-linha .admin-encomenda-linha.admin-encomenda-linha-com-selecao{
+    grid-template-columns:22px 68px 118px 78px minmax(110px, 1fr) 76px 68px minmax(220px, max-content) 82px;
+}
+@media(max-width:760px){
+    #lista-encomendas-admin.ocultar-estado-linha .admin-encomenda-linha{
+        grid-template-columns:60px 118px 76px minmax(70px, 1fr) 68px 64px 232px 92px;
+    }
+}
+#lista-encomendas-admin.ocultar-estado-linha .admin-encomenda-prioridade-com-aguarda.admin-encomenda-marcas{
+    flex-direction:row;
+    align-items:center;
+    gap:12px;
+}

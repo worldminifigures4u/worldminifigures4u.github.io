@@ -1353,6 +1353,9 @@ function renderizarEncomendasAdmin() {
 
     renderizarVendasFiguraAdmin();
     if (lista) lista.hidden = false;
+    // Com um estado escolhido no seletor, a etiqueta do estado em cada linha é repetida: esconde-se.
+    const estadoFiltro = document.getElementById('filtro-estado-encomendas-admin')?.value || 'todos';
+    lista?.classList.toggle('ocultar-estado-linha', estadoFiltro !== 'todos');
     const filtradas = encomendasFiltradasAdmin();
     lista.replaceChildren();
     if (!filtradas.length) {
