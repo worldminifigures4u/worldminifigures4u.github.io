@@ -2798,3 +2798,34 @@ html.admin-light-mode .admin-encomenda-incompleta.ativa{
     padding-left:4px;
     margin-left:-4px;
 }
+
+/* Setas para ordenar as encomendas pagas por prioridade */
+.admin-encomenda-setas-prioridade{
+    display:inline-flex;
+    gap:4px;
+}
+.admin-encomenda-seta-prioridade{
+    width:30px;
+    height:22px;
+    padding:0;
+    border:1px solid #555;
+    border-radius:5px;
+    background:#2a2a2a;
+    color:#ffc107;
+    font-size:12px;
+    line-height:1;
+    cursor:pointer;
+}
+.admin-encomenda-seta-prioridade:hover:not(:disabled){
+    border-color:#ffc107;
+    background:#3a3220;
+}
+.admin-encomenda-seta-prioridade:disabled{
+    opacity:.3;
+    cursor:default;
+}
+html.admin-light-mode .admin-encomenda-seta-prioridade{
+    background:#fff;
+    border-color:#ccc;
+    color:#b45309;
+}

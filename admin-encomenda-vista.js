@@ -32,7 +32,9 @@ window.AdminEncomendaVista = (function () {
         obterLista: () => [],
         definirLista: () => {},
         onEncomendaApagada: () => {},
-        abrirProduto: null
+        abrirProduto: null,
+        setasPrioridade: null,
+        moverPrioridade: null
     };
 
     let imagensProdutos = new Map();
@@ -2616,6 +2618,24 @@ window.AdminEncomendaVista = (function () {
         }
     }
 
+    function criarSetasPrioridade(encomenda, estado) {
+        const grupo = criarElemento("span", "admin-encomenda-setas-prioridade");
+        [[-1, "▲", "Fazer antes", estado.primeira], [1, "▼", "Fazer depois", estado.ultima]].forEach(([direcao, simbolo, titulo, desativado]) => {
+            const botao = criarElemento("button", "admin-encomenda-seta-prioridade", simbolo);
+            botao.type = "button";
+            botao.title = titulo;
+            botao.disabled = Boolean(desativado);
+            botao.addEventListener("click", evento => {
+                evento.stopPropagation();
+                hooks.moverPrioridade(encomenda, direcao);
+            });
+            botao.addEventListener("keydown", evento => evento.stopPropagation());
+            grupo.appendChild(botao);
+        });
+        grupo.addEventListener("click", evento => evento.stopPropagation());
+        return grupo;
+    }
+
     function criarCaixaIncompleta(encomenda) {
         const etiqueta = criarElemento("label", `admin-encomenda-incompleta${encomenda.incompleta ? " ativa" : ""}`);
         const checkbox = document.createElement("input");
@@ -3359,7 +3379,7 @@ window.AdminEncomendaVista = (function () {
         const ocultarCliente = opcoes.ocultarCliente === true;
         const card = criarElemento(
             "article",
-            `admin-encomenda-card${encomenda.prioritaria ? " prioritaria" : ""}${encomenda.incompleta ? " incompleta" : ""}${modoModal ? " admin-encomenda-card-modal" : ""}`
+            `admin-encomenda-card${encomenda.incompleta ? " incompleta" : ""}${modoModal ? " admin-encomenda-card-modal" : ""}`
         );
         card.dataset.encomendaId = String(encomenda.id);
 
@@ -3434,17 +3454,10 @@ window.AdminEncomendaVista = (function () {
         }
 
         if (estadoNormalizado(encomenda.estado) === "Pago") {
-            const prioridade = criarElemento("label", "admin-encomenda-prioridade");
-            const checkbox = document.createElement("input");
-            checkbox.type = "checkbox";
-            checkbox.checked = Boolean(encomenda.prioritaria);
-            checkbox.addEventListener("click", evento => evento.stopPropagation());
-            checkbox.addEventListener("keydown", evento => evento.stopPropagation());
-            checkbox.addEventListener("change", () => atualizarPrioridade(encomenda, checkbox.checked, checkbox));
-            prioridade.addEventListener("click", evento => evento.stopPropagation());
-            prioridade.append(checkbox, criarElemento("span", "", "Prioritária"));
             const grupoPrioridade = criarElemento("span", "admin-encomenda-prioridade-com-aguarda admin-encomenda-marcas");
-            grupoPrioridade.append(prioridade, criarCaixaIncompleta(encomenda));
+            const setas = !modoModal && typeof hooks.setasPrioridade === "function" ? hooks.setasPrioridade(encomenda) : null;
+            if (setas) grupoPrioridade.append(criarSetasPrioridade(encomenda, setas));
+            grupoPrioridade.append(criarCaixaIncompleta(encomenda));
             if (!modoModal && aguardaRespostaComprador(encomenda)) grupoPrioridade.append(criarSeloAguardaResposta());
             linha.appendChild(grupoPrioridade);
         } else if (estadoNormalizado(encomenda.estado) === "Em preparação") {

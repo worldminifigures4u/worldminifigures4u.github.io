@@ -230,7 +230,9 @@ function configurarVistaEncomendasAdmin() {
             obterLista: () => encomendasAdmin,
             definirLista: lista => { encomendasAdmin = lista; },
             onEncomendaApagada: fecharModalEncomendaAdmin,
-            abrirProduto: abrirProdutoEncomendaAdmin
+            abrirProduto: abrirProdutoEncomendaAdmin,
+            setasPrioridade: setasPrioridadeDisponiveisEncomendas,
+            moverPrioridade: moverPrioridadeEncomendaAdmin
         }
     });
 }
@@ -1099,18 +1101,67 @@ function encomendasFiltradasAdmin() {
     const estado = document.getElementById('filtro-estado-encomendas-admin').value;
 
     if (estado === 'Pago' || estado === 'Enviado') {
-        filtradas.sort((a, b) => {
-            const prioridadeA = a.prioritaria ? 1 : 0;
-            const prioridadeB = b.prioritaria ? 1 : 0;
-            if (prioridadeA !== prioridadeB) return prioridadeB - prioridadeA;
-            const dataA = new Date(a.data_pagamento || a.created_at).getTime();
-            const dataB = new Date(b.data_pagamento || b.created_at).getTime();
-            return (Number.isNaN(dataA) ? Number.MAX_SAFE_INTEGER : dataA)
-                - (Number.isNaN(dataB) ? Number.MAX_SAFE_INTEGER : dataB);
-        });
+        filtradas.sort(compararOrdemPrioridadeEncomendas);
     }
 
     return filtradas;
+}
+
+// Ordem de preparação das encomendas pagas: primeiro as ordenadas à mão (setas), depois por data de pagamento.
+function compararOrdemPrioridadeEncomendas(a, b) {
+    const ordemA = Number.isInteger(a.ordem_prioridade) ? a.ordem_prioridade : null;
+    const ordemB = Number.isInteger(b.ordem_prioridade) ? b.ordem_prioridade : null;
+    if (ordemA !== null && ordemB !== null && ordemA !== ordemB) return ordemA - ordemB;
+    if (ordemA !== null && ordemB === null) return -1;
+    if (ordemA === null && ordemB !== null) return 1;
+    const dataA = new Date(a.data_pagamento || a.created_at).getTime();
+    const dataB = new Date(b.data_pagamento || b.created_at).getTime();
+    return (Number.isNaN(dataA) ? Number.MAX_SAFE_INTEGER : dataA)
+        - (Number.isNaN(dataB) ? Number.MAX_SAFE_INTEGER : dataB);
+}
+
+function setasPrioridadeDisponiveisEncomendas(encomenda) {
+    if (estadoNormalizadoEncomenda(encomenda?.estado) !== 'Pago') return null;
+    if (document.getElementById('filtro-estado-encomendas-admin')?.value !== 'Pago') return null;
+    const visiveis = encomendasFiltradasAdmin();
+    const indice = visiveis.findIndex(item => String(item.id) === String(encomenda.id));
+    if (indice < 0) return null;
+    return { primeira: indice === 0, ultima: indice === visiveis.length - 1 };
+}
+
+let temporizadorGravarOrdemPrioridade = null;
+
+function moverPrioridadeEncomendaAdmin(encomenda, direcao) {
+    const visiveis = encomendasFiltradasAdmin();
+    const indice = visiveis.findIndex(item => String(item.id) === String(encomenda.id));
+    const vizinha = visiveis[indice + direcao];
+    if (indice < 0 || !vizinha) return;
+
+    const todas = encomendasAdmin
+        .filter(item => estadoNormalizadoEncomenda(item.estado) === 'Pago')
+        .sort(compararOrdemPrioridadeEncomendas);
+    const atual = todas.find(item => String(item.id) === String(encomenda.id));
+    todas.splice(todas.indexOf(atual), 1);
+    const posicaoVizinha = todas.indexOf(vizinha);
+    todas.splice(direcao < 0 ? posicaoVizinha : posicaoVizinha + 1, 0, atual);
+    todas.forEach((item, posicao) => { item.ordem_prioridade = posicao + 1; });
+
+    renderizarEncomendasAdmin();
+    const cartao = [...document.querySelectorAll('.admin-encomenda-card')]
+        .find(item => item.dataset.encomendaId === String(encomenda.id));
+    cartao?.scrollIntoView({ block: 'nearest' });
+
+    clearTimeout(temporizadorGravarOrdemPrioridade);
+    const ids = todas.map(item => String(item.id));
+    definirStatusEncomendas('A gravar a ordem...');
+    temporizadorGravarOrdemPrioridade = setTimeout(async () => {
+        const { data, error } = await encomendasClient.rpc('ordenar_prioridade_encomendas_admin', { p_ids: ids });
+        if (error || data?.sucesso === false) {
+            definirStatusEncomendas('Erro ao gravar a ordem: ' + (error?.message || data?.erro || ''), true);
+        } else {
+            definirStatusEncomendas('Ordem das encomendas gravada.');
+        }
+    }, 700);
 }
 
 function loteEncomendasAtivo() {
