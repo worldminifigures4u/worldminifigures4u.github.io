@@ -146,12 +146,21 @@ function obterMapaCabecalhoListaFinalFornecedor(partes) {
 
 function inferirMapaTabelaListaFinalFornecedor(partes) {
     if (!Array.isArray(partes) || partes.length < 4) return null;
-    const indiceReferencia = partes.findIndex(pareceReferenciaListaFinalFornecedor);
+    // Referência: de preferência uma célula sem espaços (a coluna NAME do fornecedor vem como "PG041 3").
+    let indiceReferencia = partes.findIndex(parte => pareceReferenciaListaFinalFornecedor(parte) && !/\s/.test(String(parte || "").trim()));
+    if (indiceReferencia < 0) indiceReferencia = partes.findIndex(pareceReferenciaListaFinalFornecedor);
     if (indiceReferencia < 0) return null;
-    const indiceQuantidade = partes.findIndex((parte, indice) => indice > indiceReferencia && pareceQuantidadeListaFinalFornecedor(parte));
+    const indiceNota = partes.findIndex((parte, indice) => indice > indiceReferencia && textoIndicaSemStockListaFinalFornecedor(parte));
+    let indiceQuantidade = partes.findIndex((parte, indice) => indice > indiceReferencia && pareceQuantidadeListaFinalFornecedor(parte));
+    // Linha OUT OF STOCK sem quantidade: a coluna QTY é a primeira vazia a seguir à referência.
+    if (indiceQuantidade < 0 && indiceNota >= 0) {
+        indiceQuantidade = partes.findIndex((parte, indice) => indice > indiceReferencia && indice < indiceNota && !String(parte || "").trim());
+    }
     if (indiceQuantidade < 0) return null;
-    const indicePreco = partes.findIndex((parte, indice) => indice > indiceQuantidade && parecePrecoListaFinalFornecedor(parte));
-    const indiceNota = partes.findIndex((parte, indice) => indice > indiceQuantidade && textoIndicaSemStockListaFinalFornecedor(parte));
+    let indicePreco = partes.findIndex((parte, indice) => indice > indiceQuantidade && parecePrecoListaFinalFornecedor(parte));
+    if (indicePreco < 0 && indiceNota >= 0) {
+        indicePreco = partes.findIndex((parte, indice) => indice > indiceQuantidade && indice < indiceNota && !String(parte || "").trim());
+    }
     if (indicePreco < 0 && indiceNota < 0) return null;
     return {
         referencia: indiceReferencia,
