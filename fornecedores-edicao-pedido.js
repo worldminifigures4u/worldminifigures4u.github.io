@@ -2158,6 +2158,10 @@ function lerItensEditadosPedidoFornecedor(pedido, modal) {
         if (remover) return null;
         const quantidadeLida = Math.max(0, Math.floor(Number(linha.querySelector('[data-campo="quantidade"]')?.value || 0)));
         const quantidadeOriginal = Math.max(quantidadeLida, Math.floor(Number(item.quantidade_original ?? item.quantidade ?? quantidadeLida) || quantidadeLida));
+        // Quantidade da lista inicial: fica a de antes de qualquer aumento, para o "Inicial"/"faltam" não subirem.
+        const quantidadeListaInicial = item.quantidade_lista_inicial != null
+            ? Math.max(0, Math.floor(Number(item.quantidade_lista_inicial) || 0))
+            : Math.max(0, Math.floor(Number(item.quantidade_original ?? item.quantidade ?? 0) || 0));
         const marcarEx = Boolean(linha.querySelector('[data-campo="marcar_ex"]')?.checked);
         const marcarOs = Boolean(linha.querySelector('[data-campo="marcar_os"]')?.checked) && !marcarEx;
         const naoComprarMarcado = Boolean(linha.querySelector('[data-campo="nao_comprar"]')?.checked) && !marcarOs;
@@ -2183,6 +2187,7 @@ function lerItensEditadosPedidoFornecedor(pedido, modal) {
                 subtema: produtoNc.subtema || item.subtema || "",
                 imagens: produtoNc.imagens || item.imagens || [],
                 quantidade_original: quantidadeOriginal,
+                quantidade_lista_inicial: quantidadeListaInicial,
                 quantidade: 0,
                 falta_os: 0,
                 data_os: null,
@@ -2229,6 +2234,7 @@ function lerItensEditadosPedidoFornecedor(pedido, modal) {
             subtema: produtoAtual.subtema || item.subtema || "",
             imagens: produtoAtual.imagens || item.imagens || [],
             quantidade_original: quantidadeOriginal,
+            quantidade_lista_inicial: quantidadeListaInicial,
             quantidade: quantidadeFinal,
             falta_os: faltaOs,
             data_os: (estaOs || marcarEx) ? (item.data_os || (mudouParaOsOuEx ? dataOsHojeFornecedor() : null)) : null,

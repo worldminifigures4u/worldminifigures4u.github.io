@@ -113,7 +113,7 @@ function garantirFornecedoresProdutoModal() {
 function garantirFornecedoresEdicaoPedido() {
     if (window.FornecedoresEdicaoPedido) return Promise.resolve();
     if (!__fornecedoresEdicaoPromessa) {
-        __fornecedoresEdicaoPromessa = carregarScriptAdmin("fornecedores-edicao-pedido.js?v=20261201-ex-base");
+        __fornecedoresEdicaoPromessa = carregarScriptAdmin("fornecedores-edicao-pedido.js?v=20261231-lista-inicial");
     }
     return __fornecedoresEdicaoPromessa;
 }
@@ -1199,6 +1199,11 @@ function fundirItemPedidoFornecedor(destino, origem) {
         quantidadeOrigem,
         Math.floor(Number(origem.quantidade_original || origem.quantidade || 0))
     );
+    if (destino.quantidade_lista_inicial != null || origem.quantidade_lista_inicial != null) {
+        const listaDestino = destino.quantidade_lista_inicial ?? Math.max(0, Math.floor(Number(destino.quantidade_original || destino.quantidade || 0)));
+        const listaOrigem = origem.quantidade_lista_inicial ?? quantidadeOriginalOrigem;
+        destino.quantidade_lista_inicial = Math.max(0, Math.floor(Number(listaDestino) || 0)) + Math.max(0, Math.floor(Number(listaOrigem) || 0));
+    }
     destino.quantidade = Math.max(0, Math.floor(Number(destino.quantidade || 0))) + quantidadeOrigem;
     destino.quantidade_original = Math.max(0, Math.floor(Number(destino.quantidade_original || destino.quantidade || 0))) + quantidadeOriginalOrigem;
     destino.recebido = Math.max(0, Math.floor(Number(destino.recebido || 0))) + Math.max(0, Math.floor(Number(origem.recebido || 0)));
@@ -1255,6 +1260,9 @@ function serializarItemPedidoFornecedor(item) {
         subtema: String(normalizado.subtema || ''),
         quantidade: Math.max(0, Math.floor(Number(normalizado.quantidade || 0))),
         quantidade_original: Math.max(0, Math.floor(Number(normalizado.quantidade_original || normalizado.quantidade || 0))),
+        ...(normalizado.quantidade_lista_inicial != null
+            ? { quantidade_lista_inicial: Math.max(0, Math.floor(Number(normalizado.quantidade_lista_inicial) || 0)) }
+            : {}),
         falta_os: Math.max(0, Math.floor(Number(normalizado.falta_os || 0))),
         data_os: normalizado.data_os || null,
         data_recebida: normalizado.data_recebida || null,
@@ -5425,6 +5433,9 @@ async function adicionarSelecaoAoPedidoFornecedor(id) {
         const quantidade = Math.max(1, Math.floor(Number(selecionado.quantidade) || 1));
         itensExportar.push(criarItemFornecedorAPartirSelecao(selecionado, existente ? 'reforco' : 'substituicao'));
         if (existente) {
+            if (existente.quantidade_lista_inicial == null) {
+                existente.quantidade_lista_inicial = Math.max(0, Number(existente.quantidade_original ?? existente.quantidade ?? 0));
+            }
             existente.quantidade = Math.max(0, Number(existente.quantidade || 0)) + quantidade;
             existente.quantidade_original = Math.max(0, Number(existente.quantidade_original || existente.quantidade || 0)) + quantidade;
             existente.origem_ajuste = existente.origem_ajuste || 'reforco';
@@ -5579,6 +5590,8 @@ function obterTotaisPedidoFornecedor(pedido) {
         const recebido = Math.max(0, Number(item.recebido || 0));
         const faltaOs = Math.max(0, Number(item.falta_os || 0));
         const quantidadeOriginal = Math.max(0, Number(item.quantidade_original ?? item.quantidade ?? 0));
+        // Lista inicial: não muda quando a quantidade é aumentada depois (Editar ou Juntar).
+        const quantidadeListaInicial = Math.max(0, Number(item.quantidade_lista_inicial ?? quantidadeOriginal));
         totais.itens += 1;
         totais.quantidade += quantidade;
         totais.os += faltaOs;
@@ -5587,7 +5600,7 @@ function obterTotaisPedidoFornecedor(pedido) {
         if (quantidade > 0) totais.refsCompradas += 1;
         // Encomenda inicial: o que foi pedido na lista original (sem substitutas nem reforços).
         const origemAjuste = String(item.origem_ajuste || "").trim();
-        if (origemAjuste !== "substituicao" && origemAjuste !== "reforco") totais.inicial += quantidadeOriginal;
+        if (origemAjuste !== "substituicao" && origemAjuste !== "reforco") totais.inicial += quantidadeListaInicial;
         return totais;
     }, { itens: 0, quantidade: 0, os: 0, ex: 0, pendente: 0, inicial: 0, refsCompradas: 0 });
 }
