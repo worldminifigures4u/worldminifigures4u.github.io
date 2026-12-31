@@ -3425,6 +3425,7 @@ window.AdminEncomendaVista = (function () {
         }
 
         linha.appendChild(criarElemento("strong", "admin-encomenda-valor-linha", formatarEuro(encomenda.total)));
+        let seloStockEmPreparacao = null;
 
         if (!modoModal) {
             linha.appendChild(criarElemento(
@@ -3446,16 +3447,20 @@ window.AdminEncomendaVista = (function () {
                 const temMarcacoes = obterProdutos(encomenda)
                     .some((item, indice) => Boolean(obterMarcacaoOrdemItem(encomenda, item, indice)));
                 const verificado = Boolean(encomenda.stock_verificado_em) || !temMarcacoes;
-                const grupo = criarElemento("span", "admin-encomenda-anexos-stock");
-                grupo.append(
-                    anexosContagem,
-                    criarElemento(
-                        "span",
-                        `admin-encomenda-stock-estado ${verificado ? "verificado" : "por-verificar"}`,
-                        verificado ? "Stock verificado" : "Stock por verificar"
-                    )
+                const seloStock = criarElemento(
+                    "span",
+                    `admin-encomenda-stock-estado ${verificado ? "verificado" : "por-verificar"}`,
+                    verificado ? "Stock verificado" : "Stock por verificar"
                 );
-                linha.appendChild(grupo);
+                if (estadoLinha === "Em preparação") {
+                    // O selo de stock vai para a coluna seguinte, por cima da caixa "Incompleta".
+                    linha.appendChild(anexosContagem);
+                    seloStockEmPreparacao = seloStock;
+                } else {
+                    const grupo = criarElemento("span", "admin-encomenda-anexos-stock");
+                    grupo.append(anexosContagem, seloStock);
+                    linha.appendChild(grupo);
+                }
             } else {
                 linha.appendChild(anexosContagem);
             }
@@ -3468,6 +3473,7 @@ window.AdminEncomendaVista = (function () {
             linha.appendChild(grupoPrioridade);
         } else if (estadoNormalizado(encomenda.estado) === "Em preparação") {
             const grupoIncompleta = criarElemento("span", "admin-encomenda-prioridade-com-aguarda admin-encomenda-marcas");
+            if (seloStockEmPreparacao) grupoIncompleta.append(seloStockEmPreparacao);
             grupoIncompleta.append(criarCaixaIncompleta(encomenda));
             if (!modoModal && aguardaRespostaComprador(encomenda)) grupoIncompleta.append(criarSeloAguardaResposta());
             linha.appendChild(grupoIncompleta);
