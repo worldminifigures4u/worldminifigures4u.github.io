@@ -436,6 +436,18 @@ function itensTemPrecoUsdListaAtualFornecedor(itens) {
         .some((item) => obterPrecoUsdListaAtualFornecedor(item, true) > 0);
 }
 
+// Divisão dos portes por unidades: bases e placas (tema "Acessórios") são leves e pequenas,
+// por isso cada uma conta como 1/10 de figura (10 bases = 1 figura).
+const PESO_PORTES_ACESSORIO_FORNECEDOR = 0.1;
+
+function pesoPortesItemFornecedor(item) {
+    if (typeof produtoContaComoFiguraFornecedor === "function") {
+        return produtoContaComoFiguraFornecedor(item) ? 1 : PESO_PORTES_ACESSORIO_FORNECEDOR;
+    }
+    const tema = String(item?.tema || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+    return tema === "acessorios" ? PESO_PORTES_ACESSORIO_FORNECEDOR : 1;
+}
+
 function calcularCustoRealListaAtualFornecedor(itens, opcoes = {}) {
     const envioUsdInformado = Math.max(0, Number(opcoes.envioUsd || 0) || 0);
     const totalPagoEur = Math.max(0, Number(opcoes.totalPagoEur || 0) || 0);
@@ -482,7 +494,10 @@ function calcularCustoRealListaAtualFornecedor(itens, opcoes = {}) {
     const rateioEnvio = opcoes.rateioEnvio === "valor" ? "valor" : "unidades";
     const calcularEur = deveCalcularCustoRealListaAtualFornecedor(opcoes);
     const cambio = calcularEur ? totalPagoEur / totalCompraUsd : 1;
-    const envioPorUnidadeUsd = rateioEnvio === "unidades" ? envioUsd / totalUnidades : 0;
+    const totalPesoPortes = itensReceber.reduce((total, item) =>
+        total + Math.max(0, Math.floor(Number(item.quantidade || 0))) * pesoPortesItemFornecedor(item), 0) || totalUnidades;
+    // Envio por "figura equivalente": cada item recebe envioPorUnidadeUsd × o seu peso.
+    const envioPorUnidadeUsd = rateioEnvio === "unidades" ? envioUsd / totalPesoPortes : 0;
 
     // Figuras "Não comprar" e EX: preço estimado em € com o mesmo câmbio e envio por unidade desta
     // encomenda, para comparar fornecedores na ficha do produto (não mexe no preço da encomenda).
@@ -494,7 +509,7 @@ function calcularCustoRealListaAtualFornecedor(itens, opcoes = {}) {
             if (!(precoUsd > 0)) { delete item.preco_estimado_eur; return; }
             const envioUnitarioUsd = rateioEnvio === "valor"
                 ? (totalProdutosUsd > 0 ? envioUsd * (precoUsd / totalProdutosUsd) : 0)
-                : envioPorUnidadeUsd;
+                : envioPorUnidadeUsd * pesoPortesItemFornecedor(item);
             item.preco_estimado_eur = arredondarPrecoCustoListaAtualFornecedor((precoUsd + envioUnitarioUsd) * cambio);
         });
     }
@@ -508,7 +523,7 @@ function calcularCustoRealListaAtualFornecedor(itens, opcoes = {}) {
             : 0;
         const envioUnitarioUsd = rateioEnvio === "valor"
             ? (quantidade > 0 ? envioLinhaUsd / quantidade : 0)
-            : envioPorUnidadeUsd;
+            : envioPorUnidadeUsd * pesoPortesItemFornecedor(item);
         const precoCusto = arredondarPrecoCustoListaAtualFornecedor((precoUsd + envioUnitarioUsd) * cambio);
         if (calcularEur) {
             const portesEur = Math.round(envioUnitarioUsd * cambio * 100) / 100;
