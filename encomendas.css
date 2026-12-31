@@ -2859,3 +2859,6 @@ html.admin-light-mode .admin-encomenda-seta-prioridade{
     align-items:center;
     gap:12px;
 }
+#lista-encomendas-admin.ocultar-estado-linha .admin-encomenda-marcas .admin-encomenda-stock-estado{
+    min-width:112px;
+}
