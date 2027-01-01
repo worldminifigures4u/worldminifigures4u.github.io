@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wallapop etiqueta - PDF
 // @namespace    figuresplanet
-// @version      6.5
+// @version      6.6
 // @description  Guarda etiqueta Wallapop em PDF A4 com nome da encomenda em tamanho compacto
 // @match        https://*.wallapop.com/*
 // @match        https://wallapop-delivery-labels.wallapop.com/*
@@ -33,7 +33,8 @@
   const A4_LARGURA_MM = 210;
   const A4_ALTURA_MM = 297;
   const FRACAO_ALTURA_ETIQUETA = 0.16;
-  const FRACAO_TAMANHO_PDF_ETIQUETA = 1; // tamanho real (ex. CTT 10,7 x 15,2 cm)
+  const FRACAO_TAMANHO_PDF_ETIQUETA = 0.7; // InPost e outras
+  const FRACAO_TAMANHO_PDF_ETIQUETA_CTT = 0.9; // CTT
   const MARGEM_TOPO_MM = 30;
   const MARGEM_PDF_IMPRESSAO_MM = 5;
 
@@ -391,8 +392,11 @@
     if (!paginaOrigem) throw new Error('pdf-sem-paginas');
 
     const { width: srcW, height: srcH } = paginaOrigem.getSize();
-    const largura = srcW * FRACAO_TAMANHO_PDF_ETIQUETA;
-    const altura = srcH * FRACAO_TAMANHO_PDF_ETIQUETA;
+    let transportadora = '';
+    try { transportadora = obterTransportadoraEtiqueta() || extrairTransportadoraWallapop() || ''; } catch (_) {}
+    const fracao = /\bctt\b/i.test(transportadora) ? FRACAO_TAMANHO_PDF_ETIQUETA_CTT : FRACAO_TAMANHO_PDF_ETIQUETA;
+    const largura = srcW * fracao;
+    const altura = srcH * fracao;
 
     const pdfDoc = await PDFDocument.create();
     const pageW = mmParaPt(A4_LARGURA_MM);
