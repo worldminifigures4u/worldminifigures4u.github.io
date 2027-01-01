@@ -3463,24 +3463,24 @@ function criarTextoEncomendaWallapop() {
 // TXT para o cliente (OLX, WhatsApp, E-mail): em espanhol quando o envio é para Espanha.
 const TEXTOS_TXT_CLIENTE_PLATAFORMA = {
     pt: {
-        produtos: 'Produtos:', figuras: 'Figuras:', totalFiguras: 'Total das figuras:',
-        acresce: 'Ao valor das figuras acresce o custo da forma de entrega que escolher:',
-        custo: 'Custo', semCusto: 'sem custo', pergunta: 'Qual destas formas de entrega prefere?',
+        produtos: '🛒 Encomenda:', figuras: '🔢 Figuras:', totalFiguras: '💶 Total das figuras:',
+        acresce: '🚚 Ao valor das figuras acresce o custo da forma de entrega que escolher:',
+        custo: 'Custo', semCusto: 'sem custo', pergunta: '👉 Qual destas formas de entrega prefere?',
         outros: 'Pode ainda optar por outros tipos de envio disponíveis de acordo com as opções configuradas no site.',
-        oferecidos: 'portes oferecidos', totalPagar: 'Total a pagar:',
-        nome: 'Nome:', morada: 'Morada:', telefone: 'Telefone:', email: 'E-mail:',
-        notaInPost: 'Nota: com a InPost, a encomenda não é entregue em casa, mas sim num ponto de recolha à sua escolha. Se preferir este envio, indique-me o seu e-mail: vai receber uma mensagem da InPost onde pode escolher o ponto mais conveniente e completar os dados de envio.',
-        notaInPostComEmail: 'Nota: com a InPost, a encomenda não é entregue em casa, mas sim num ponto de recolha à sua escolha. Se escolher este envio, vai receber no seu e-mail uma mensagem da InPost onde pode escolher o ponto mais conveniente e completar os dados de envio.'
+        oferecidos: 'portes oferecidos', totalPagar: '💰 Total a pagar:',
+        nome: '👤 Nome:', morada: '📍 Morada:', telefone: '📞 Telefone:', email: '📧 E-mail:',
+        notaInPost: 'ℹ️ Com a InPost, a encomenda não é entregue em casa, mas sim num ponto de recolha à sua escolha. Se preferir este envio, indique-me o seu e-mail: vai receber uma mensagem da InPost onde pode escolher o ponto mais conveniente e completar os dados de envio.',
+        notaInPostComEmail: 'ℹ️ Com a InPost, a encomenda não é entregue em casa, mas sim num ponto de recolha à sua escolha. Se escolher este envio, vai receber no seu e-mail uma mensagem da InPost onde pode escolher o ponto mais conveniente e completar os dados de envio.'
     },
     es: {
-        produtos: 'Productos:', figuras: 'Figuras:', totalFiguras: 'Total de las figuras:',
-        acresce: 'Al valor de las figuras se suma el coste de la forma de envío que elija:',
-        custo: 'Coste', semCusto: 'sin coste', pergunta: '¿Cuál de estas formas de envío prefiere?',
+        produtos: '🛒 Pedido:', figuras: '🔢 Figuras:', totalFiguras: '💶 Total de las figuras:',
+        acresce: '🚚 Al valor de las figuras se suma el coste de la forma de envío que elija:',
+        custo: 'Coste', semCusto: 'sin coste', pergunta: '👉 ¿Cuál de estas formas de envío prefiere?',
         outros: 'También puede elegir otras formas de envío disponibles según las opciones de la tienda.',
-        oferecidos: 'envío gratuito', totalPagar: 'Total a pagar:',
-        nome: 'Nombre:', morada: 'Dirección:', telefone: 'Teléfono:', email: 'Correo electrónico:',
-        notaInPost: 'Nota: con InPost, el pedido no se entrega en casa, sino en un punto de recogida o taquilla a su elección. Si prefiere este envío, indíqueme su correo electrónico: recibirá un mensaje de InPost donde podrá elegir el punto más conveniente y completar los datos de envío.',
-        notaInPostComEmail: 'Nota: con InPost, el pedido no se entrega en casa, sino en un punto de recogida o taquilla a su elección. Si elige este envío, recibirá en su correo electrónico un mensaje de InPost donde podrá elegir el punto más conveniente y completar los datos de envío.'
+        oferecidos: 'envío gratuito', totalPagar: '💰 Total a pagar:',
+        nome: '👤 Nombre:', morada: '📍 Dirección:', telefone: '📞 Teléfono:', email: '📧 Correo electrónico:',
+        notaInPost: 'ℹ️ Con InPost, el pedido no se entrega en casa, sino en un punto de recogida o taquilla a su elección. Si prefiere este envío, indíqueme su correo electrónico: recibirá un mensaje de InPost donde podrá elegir el punto más conveniente y completar los datos de envío.',
+        notaInPostComEmail: 'ℹ️ Con InPost, el pedido no se entrega en casa, sino en un punto de recogida o taquilla a su elección. Si elige este envío, recibirá en su correo electrónico un mensaje de InPost donde podrá elegir el punto más conveniente y completar los datos de envío.'
     }
 };
 
@@ -3589,7 +3589,7 @@ function formatarLinhaTxtProdutoPlataforma(item) {
     const quantidade = Math.max(1, Number(item.quantidade) || 1);
     const nome = String(item.nome || '').trim();
     const totalLinha = quantidade * obterPrecoItemWallapop(item);
-    return `${quantidade}x ${nome} ${formatarEuroWallapop(totalLinha)} \u20ac`;
+    return `\u2714\uFE0F ${quantidade}x ${nome} \u2013 ${formatarEuroWallapop(totalLinha)} \u20ac`;
 }
 
 function normalizarMetodoEnvioTxtPlataforma(valor) {
@@ -3609,12 +3609,28 @@ function criarNotaInPostTxtPlataforma(envio) {
     return textoTxtClientePlataforma(emailClienteTxtPlataforma() ? 'notaInPostComEmail' : 'notaInPost', envio);
 }
 
+// Ícone de cada forma de entrega no TXT do cliente.
+function iconeEnvioTxtClientePlataforma(nome) {
+    const n = String(nome || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    if (n.includes('entrega em mao') || n.includes('entrega en mano')) return '\u{1F91D}';
+    if (n.includes('inpost')) return '\u{1F4E6}';
+    if (n.includes('registad') || n.includes('certificad')) return '\u2709\uFE0F';
+    if (n.includes('azul')) return '\u{1F535}';
+    if (n.includes('normal') || n.includes('ordinari')) return '\u{1F4EE}';
+    return '\u{1F69A}';
+}
+
+function maiusculaInicialTxtClientePlataforma(texto) {
+    const t = String(texto || '');
+    return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
 // Uma opção de envio no TXT do OLX: nome numa linha, portes e total bem separados na seguinte.
 function linhasOpcaoEnvioTxtPlataforma(nome, portes, total, envio) {
     const t = chave => textoTxtClientePlataforma(chave, envio);
     return [
-        `- ${nome}`,
-        `    ${t('custo')}: ${Number(portes || 0) > 0 ? `${formatarEuroWallapop(portes)} \u20ac` : t('semCusto')}   |   Total: ${formatarEuroWallapop(total)} \u20ac`,
+        `${iconeEnvioTxtClientePlataforma(nome)} ${nome}`,
+        `     ${Number(portes || 0) > 0 ? `${formatarEuroWallapop(portes)} \u20ac` : maiusculaInicialTxtClientePlataforma(t('semCusto'))} \u2192 Total: ${formatarEuroWallapop(total)} \u20ac`,
         ''
     ];
 }
@@ -3666,7 +3682,7 @@ function criarLinhasOutrosEnviosOlxPlataforma(envio, baseFiguras = null, opcaoAt
         if (/inpost/i.test(nome) && !/seguro/i.test(nome)) nome = /com seguimento/i.test(nome) ? `${nome} e seguro` : `${nome} com seguro`;
         nome = traduzirNomeEnvioTxtPlataforma(nome, lingua);
         if (baseFiguras === null) {
-            linhasOpcoes.push(`- ${nome}: ${formatarEuroWallapop(portes)} \u20ac`);
+            linhasOpcoes.push(`${iconeEnvioTxtClientePlataforma(nome)} ${nome}: ${formatarEuroWallapop(portes)} \u20ac`);
             return;
         }
         // Total com estes portes (o valor das figuras, com um eventual total manual, mantém-se).
