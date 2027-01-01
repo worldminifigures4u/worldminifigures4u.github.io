@@ -2055,7 +2055,7 @@ window.AdminEncomendaVista = (function () {
         const linhas = [t("produtos")];
         itens.forEach(item => {
             const totalLinha = obterQuantidadeExportacao(item) * obterPrecoExportacao(item);
-            linhas.push(`\u2714\uFE0F ${obterQuantidadeExportacao(item)}x ${item.nome} \u2013 ${formatarEuroExportacao(totalLinha)} €`);
+            linhas.push(`${obterQuantidadeExportacao(item)}x ${item.nome} \u2013 ${formatarEuroExportacao(totalLinha)} €`);
         });
         // Portes a 0 num envio que não é Entrega em mão = portes oferecidos: mostra só esse envio e o total a pagar.
         const temEnvio = Boolean(String(encomenda?.metodo_envio || encomenda?.metodo_envio_nome || "").trim());

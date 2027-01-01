@@ -3589,7 +3589,7 @@ function formatarLinhaTxtProdutoPlataforma(item) {
     const quantidade = Math.max(1, Number(item.quantidade) || 1);
     const nome = String(item.nome || '').trim();
     const totalLinha = quantidade * obterPrecoItemWallapop(item);
-    return `\u2714\uFE0F ${quantidade}x ${nome} \u2013 ${formatarEuroWallapop(totalLinha)} \u20ac`;
+    return `${quantidade}x ${nome} \u2013 ${formatarEuroWallapop(totalLinha)} \u20ac`;
 }
 
 function normalizarMetodoEnvioTxtPlataforma(valor) {
