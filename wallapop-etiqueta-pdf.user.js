@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wallapop etiqueta - PDF
 // @namespace    figuresplanet
-// @version      6.4
+// @version      6.5
 // @description  Guarda etiqueta Wallapop em PDF A4 com nome da encomenda em tamanho compacto
 // @match        https://*.wallapop.com/*
 // @match        https://wallapop-delivery-labels.wallapop.com/*
@@ -33,7 +33,7 @@
   const A4_LARGURA_MM = 210;
   const A4_ALTURA_MM = 297;
   const FRACAO_ALTURA_ETIQUETA = 0.16;
-  const FRACAO_TAMANHO_PDF_ETIQUETA = 0.7;
+  const FRACAO_TAMANHO_PDF_ETIQUETA = 1; // tamanho real (ex. CTT 10,7 x 15,2 cm)
   const MARGEM_TOPO_MM = 30;
   const MARGEM_PDF_IMPRESSAO_MM = 5;
 
